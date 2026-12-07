@@ -13,6 +13,9 @@ import XCTest
 final class CallCostBenchmarks: XCTestCase {
     private let iterations = Int(ProcessInfo.processInfo.environment["BENCH_ITERATIONS"] ?? "") ?? 10
     private let fullQueue = 1000
+    /// How long each iteration waits after its body: long enough for the work the SDK queued to count in the process's
+    /// instructions where the machine counts them, and only for that work to finish where it does not.
+    private let settleAfterBody: TimeInterval = Counters.processInstructions() == nil ? 0.1 : 0.3
 
     override func setUp() {
         XCTAssertTrue(Bench.uiKitLoaded)
@@ -41,7 +44,7 @@ final class CallCostBenchmarks: XCTestCase {
             body()
             let thread1 = Counters.threadInstructions()
             let clock1 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
-            Bench.settle(0.3)
+            Bench.settle(settleAfterBody)
             let process1 = Counters.processInstructions()
             cleanup()
             let perCall = { (total: UInt64) in Double(total) / Double(calls) }
@@ -56,7 +59,7 @@ final class CallCostBenchmarks: XCTestCase {
         let counting = Allocations.start()
         body()
         let allocations = Allocations.stop()
-        Bench.settle(0.3)
+        Bench.settle(settleAfterBody)
         cleanup()
         if counting {
             Bench.emit("COUNTLY_BENCH", ["bench": name, "iteration": iterations, "allocations": Double(allocations) / Double(calls)])

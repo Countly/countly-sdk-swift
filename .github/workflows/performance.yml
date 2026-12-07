@@ -7,10 +7,11 @@
 # re-running it after adding the label is enough.
 # Work and call cost: the Benchmarks package's tests, built against the base SDK and against the head SDK and run
 # interleaved on one simulator (base, head, then head, base, for ROUNDS rounds), so both see the same simulator and the
-# same minute. Work counts (writes to storage and their bytes, requests queued and sent, per scenario) are exact and must
-# match in every round: any increase fails like size. Call cost (time per call, allocations per call, and the CPU
-# instructions per call where the machine counts them) is reported only. The base build takes the head's benchmarks and
-# the base branch's SDK; when they do not build (a new benchmark for an API the base lacks), the head runs alone.
+# same minute. Work counts (writes to storage and their bytes, requests queued and sent, per scenario) are exact, so they
+# are counted in the first WORK_ROUNDS rounds only and must match in each: any increase fails like size. Call cost (time
+# per call, allocations per call, and the CPU instructions per call where the machine counts them) is reported only.
+# The base build takes the head's benchmarks and the base branch's SDK; when they do not build (a new benchmark for an
+# API the base lacks), the head runs alone.
 # App impact: an app the size of a mid-size one (2000 feature screens, one shown at launch) built without the SDK and
 # with it, launched in turns on one simulator and measured to its first frame, also with 1000 requests stored from a
 # long time offline. Report only, on pull requests that change the
@@ -43,8 +44,9 @@ concurrency:
 env:
   XCODE: "26.2"
   SIZE_ALLOWANCE: 2
-  ROUNDS: 8
-  BENCH_ITERATIONS: 10
+  ROUNDS: 5
+  WORK_ROUNDS: 2
+  BENCH_ITERATIONS: 6
   LAUNCH_ROUNDS: 30
   HISTORY_ROUNDS: 3
 
