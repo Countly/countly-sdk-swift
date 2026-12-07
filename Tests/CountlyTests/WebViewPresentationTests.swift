@@ -990,6 +990,35 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
     }
     #endif
 
+    #if os(iOS)
+    /// The overlay's controller decides the status bar while content is up, so in
+    /// immersive mode it hides it: on a device with no cutout to place the page
+    /// below, a status bar drawn over the page covers whatever sits at its top.
+    func testImmersiveContentHidesTheStatusBar() {
+        let countly = startInstance { $0.content.webViewDisplayOption = .immersive }
+
+        let manager = present(countly, url: "https://example.com/o/sdk/content")
+        waitForLoad(manager)
+
+        let controller = onMain { manager.webView?.window?.rootViewController as? WebViewController }
+        XCTAssertNotNil(controller)
+        XCTAssertEqual(onMain { controller?.prefersStatusBarHidden }, true)
+    }
+
+    /// Safe area mode places the page below the status bar, so the status bar
+    /// stays where the application had it.
+    func testSafeAreaContentKeepsTheStatusBar() {
+        let countly = startInstance { $0.content.webViewDisplayOption = .safeArea }
+
+        let manager = present(countly, url: "https://example.com/o/sdk/content")
+        waitForLoad(manager)
+
+        let controller = onMain { manager.webView?.window?.rootViewController as? WebViewController }
+        XCTAssertNotNil(controller)
+        XCTAssertEqual(onMain { controller?.prefersStatusBarHidden }, false)
+    }
+    #endif
+
     // MARK: - Reading the queue
 
     private func recordedEvents(of instance: CountlyInstance) -> [[String: Any]] {
