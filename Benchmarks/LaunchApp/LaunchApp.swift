@@ -1,3 +1,4 @@
+import AppScreens
 import Darwin
 import UIKit
 #if WITH_SDK
@@ -171,18 +172,29 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 final class FirstScreen: UIViewController {
-    /// A screen with one label, about as light as an app's first screen gets.
+    /// A screen with a label and a button that opens the app's feature screens, about as light as an app's first
+    /// screen gets.
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         let label = UILabel()
         label.text = "Launch benchmark"
-        label.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(label)
+        let button = UIButton(type: .system)
+        button.setTitle("\(Catalog.count) screens", for: .normal)
+        button.addTarget(self, action: #selector(openCatalog), for: .touchUpInside)
+        let stack = UIStackView(arrangedSubviews: [label, button])
+        stack.axis = .vertical
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stack)
         NSLayoutConstraint.activate([
-            label.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            label.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
         ])
+    }
+
+    /// Opens a feature screen chosen at random, as a user moving through the app would.
+    @objc private func openCatalog() {
+        present(Catalog.screen(Int.random(in: 0..<Catalog.count)), animated: true)
     }
 
     /// Reports on the main queue's next turn, once the first frame is committed.

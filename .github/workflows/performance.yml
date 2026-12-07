@@ -11,8 +11,9 @@
 # match in every round: any increase fails like size. Call cost (time per call, allocations per call, and the CPU
 # instructions per call where the machine counts them) is reported only. The base build takes the head's benchmarks and
 # the base branch's SDK; when they do not build (a new benchmark for an API the base lacks), the head runs alone.
-# App impact: a one-screen app built without the SDK and with it, launched in turns on one simulator and measured to its
-# first frame, also with 1000 requests stored from a long time offline. Report only, on pull requests that change the
+# App impact: an app the size of a mid-size one (2000 feature screens, one shown at launch) built without the SDK and
+# with it, launched in turns on one simulator and measured to its first frame, also with 1000 requests stored from a
+# long time offline. Report only, on pull requests that change the
 # launch app or its scripts, and on master pushes for the history.
 # Hygiene: the same tests under Thread Sanitizer, twice for each side. A report that every head run prints and no base
 # run does fails like the others.
@@ -371,7 +372,7 @@ jobs:
             --title "What the SDK costs an app on the simulator ($LAUNCH_ROUNDS launches)" > "$tmp/impact-tables.md"
           {
             sed -n '/^| /q;p' "$tmp/impact-tables.md"
-            printf 'The app starts the SDK with every feature that runs without showing anything: automatic sessions, crash reporting, push registration, automatic view tracking, remote config, the content zone, the feedback widget list, location and attribution. The SDK has no app start time or foreground and background time tracking. Its executable is stripped, as an archive ships it.\n\n'
+            printf 'The app has 2000 feature screens, an executable of about 18 MB, and starts the SDK with every feature that runs without showing anything: automatic sessions, crash reporting, push registration, automatic view tracking, remote config, the content zone, the feedback widget list, location and attribution. The SDK has no app start time or foreground and background time tracking. Its executable is stripped, as an archive ships it.\n\n'
             sed -n '/^| /,$p' "$tmp/impact-tables.md"
           } > "$tmp/impact.md"
           cat "$tmp/impact.md" >> "$GITHUB_STEP_SUMMARY"
