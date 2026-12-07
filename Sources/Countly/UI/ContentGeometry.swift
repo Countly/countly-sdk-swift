@@ -79,9 +79,7 @@ enum ContentGeometry {
     }
 
     static func placementOffset(displayOption: WebViewDisplayOption) -> CGPoint {
-        placementOffset(insets: safeAreaInsets,
-                        displayOption: displayOption,
-                        isLandscapeLeft: interfaceOrientation == .landscapeLeft)
+        placementOffset(insets: safeAreaInsets, displayOption: displayOption)
     }
 
     /// The size a content page is laid out against.
@@ -101,10 +99,10 @@ enum ContentGeometry {
         if displayOption == .safeArea {
             size.height -= insets.bottom
         }
-        // The cutout is on one side or the other depending on which way the device
-        // is held, and the usable width is the same either way, so subtracting the
-        // larger of the two covers both.
-        size.width -= Swift.max(insets.left, insets.right)
+        // Both sides, whatever the display option: a phone held sideways insets
+        // both by the cutout's width, and the side away from the cutout is the
+        // screen's rounded corner, where a close button cannot be tapped.
+        size.width -= insets.left + insets.right
 
         return size
     }
@@ -115,19 +113,11 @@ enum ContentGeometry {
     /// screen: the shifts are additive, so re-applying them walks the page off the
     /// display one rotation at a time.
     static func placementOffset(insets: UIEdgeInsets,
-                                displayOption: WebViewDisplayOption,
-                                isLandscapeLeft: Bool) -> CGPoint {
-        var offset = CGPoint.zero
+                                displayOption: WebViewDisplayOption) -> CGPoint {
+        var offset = CGPoint(x: insets.left, y: 0)
 
         if hasTopNotch(insets) || displayOption == .safeArea {
             offset.y = insets.top
-        }
-
-        // In landscape left the cutout sits on the trailing edge, so the content
-        // already starts clear of it and shifting would only push it off the far
-        // side. In portrait both insets are zero and this is a no-op.
-        if !isLandscapeLeft {
-            offset.x = Swift.max(insets.left, insets.right)
         }
 
         return offset
@@ -136,16 +126,6 @@ enum ContentGeometry {
     /// Whether the top inset is a hardware cutout rather than a status bar.
     private static func hasTopNotch(_ insets: UIEdgeInsets) -> Bool {
         insets.top >= notchInsetThreshold
-    }
-
-    private static var interfaceOrientation: UIInterfaceOrientation {
-        #if os(iOS)
-        return window?.windowScene?.interfaceOrientation ?? .portrait
-        #else
-        // visionOS has no device orientation, so a window is never rotated away
-        // from the cutout-free case.
-        return .portrait
-        #endif
     }
 
 #endif

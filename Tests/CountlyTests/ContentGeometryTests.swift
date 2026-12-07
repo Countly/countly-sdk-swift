@@ -63,19 +63,6 @@ final class ContentGeometryTests: XCTestCase {
         XCTAssertEqual(size.height, 874 - 20)
     }
 
-    /// Whichever way the device is held, the cutout eats the same amount of width,
-    /// so one subtraction of the larger inset describes both.
-    func testTheCutoutWidthIsSubtractedOnceInEitherLandscape() {
-        let landscape = CGSize(width: 874, height: 402)
-        let left = UIEdgeInsets(top: 0, left: 59, bottom: 21, right: 0)
-        let right = UIEdgeInsets(top: 0, left: 0, bottom: 21, right: 59)
-
-        XCTAssertEqual(ContentGeometry.contentSize(in: landscape, insets: left, displayOption: .immersive).width,
-                       874 - 59)
-        XCTAssertEqual(ContentGeometry.contentSize(in: landscape, insets: right, displayOption: .immersive).width,
-                       874 - 59)
-    }
-
     // MARK: - Where the page is put
 
     /// The page was built for the space below the cutout, so it has to be pushed
@@ -83,8 +70,7 @@ final class ContentGeometryTests: XCTestCase {
     /// of the screen is what leaves it overflowing at the bottom.
     func testAPageBuiltBelowTheCutoutIsPushedDownIntoIt() {
         let offset = ContentGeometry.placementOffset(insets: notched,
-                                                     displayOption: .immersive,
-                                                     isLandscapeLeft: false)
+                                                     displayOption: .immersive)
 
         XCTAssertEqual(offset.y, 59)
         XCTAssertEqual(offset.x, 0)
@@ -96,8 +82,7 @@ final class ContentGeometryTests: XCTestCase {
         for option in [WebViewDisplayOption.immersive, .safeArea] {
             let size = ContentGeometry.contentSize(in: device, insets: notched, displayOption: option)
             let offset = ContentGeometry.placementOffset(insets: notched,
-                                                         displayOption: option,
-                                                         isLandscapeLeft: false)
+                                                         displayOption: option)
 
             XCTAssertLessThanOrEqual(offset.y + size.height, device.height,
                                      "a page placed at the offset must still end inside the screen")
@@ -108,22 +93,52 @@ final class ContentGeometryTests: XCTestCase {
     /// that was not taken out of it.
     func testAStatusBarDoesNotMoveAnImmersivePage() {
         let offset = ContentGeometry.placementOffset(insets: plain,
-                                                     displayOption: .immersive,
-                                                     isLandscapeLeft: false)
+                                                     displayOption: .immersive)
 
         XCTAssertEqual(offset, .zero)
     }
 
-    /// In landscape left the cutout is on the trailing edge, so the page already
-    /// starts clear of it and shifting would only push it off the far side.
-    func testAPageIsNotShiftedAwayFromACutoutItAlreadyClears() {
-        let insets = UIEdgeInsets(top: 0, left: 0, bottom: 21, right: 59)
+    // MARK: - A phone held sideways
 
-        let left = ContentGeometry.placementOffset(insets: insets, displayOption: .immersive, isLandscapeLeft: true)
-        let right = ContentGeometry.placementOffset(insets: insets, displayOption: .immersive, isLandscapeLeft: false)
+    /// iPhone 16 Pro held sideways, either way round: UIKit insets both sides by
+    /// the cutout's width, so the screen's rounded corners stay clear on both.
+    private let sideways = CGSize(width: 874, height: 402)
+    private let sidewaysInsets = UIEdgeInsets(top: 0, left: 62, bottom: 21, right: 62)
 
-        XCTAssertEqual(left.x, 0)
-        XCTAssertEqual(right.x, 59)
+    /// The page is placed between both side insets, so an X at its far edge is not
+    /// put in the screen's rounded corner, where a tap does not reach it.
+    func testAPageHeldSidewaysKeepsClearOfBothSides() {
+        let size = ContentGeometry.contentSize(in: sideways, insets: sidewaysInsets, displayOption: .immersive)
+        let offset = ContentGeometry.placementOffset(insets: sidewaysInsets, displayOption: .immersive)
+
+        XCTAssertEqual(CGRect(origin: offset, size: size), CGRect(x: 62, y: 0, width: 874 - 62 - 62, height: 402))
+    }
+
+    /// Safe area mode takes the home indicator off the bottom as well, and still
+    /// keeps both sides clear.
+    func testASafeAreaPageHeldSidewaysKeepsClearOfBothSidesAndTheHomeIndicator() {
+        let size = ContentGeometry.contentSize(in: sideways, insets: sidewaysInsets, displayOption: .safeArea)
+        let offset = ContentGeometry.placementOffset(insets: sidewaysInsets,
+                                                     displayOption: .safeArea)
+
+        XCTAssertEqual(CGRect(origin: offset, size: size), CGRect(x: 62, y: 0, width: 750, height: 402 - 21))
+    }
+
+    /// A single side inset, wherever it is, is the only width taken out, and the
+    /// page starts after it: the size reported to the server and the slot the page
+    /// is placed in are the same rectangle.
+    func testAPageIsPlacedExactlyInTheWidthItWasBuiltFor() {
+        let cases: [(insets: UIEdgeInsets, expected: CGRect)] = [
+            (UIEdgeInsets(top: 0, left: 59, bottom: 21, right: 0), CGRect(x: 59, y: 0, width: 815, height: 402)),
+            (UIEdgeInsets(top: 0, left: 0, bottom: 21, right: 59), CGRect(x: 0, y: 0, width: 815, height: 402)),
+        ]
+
+        for (insets, expected) in cases {
+            let size = ContentGeometry.contentSize(in: sideways, insets: insets, displayOption: .immersive)
+            let offset = ContentGeometry.placementOffset(insets: insets, displayOption: .immersive)
+
+            XCTAssertEqual(CGRect(origin: offset, size: size), expected, "insets: \(insets)")
+        }
     }
 }
 
