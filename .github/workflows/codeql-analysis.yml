@@ -3,9 +3,33 @@ name: "CodeQL"
 on:
   push:
     branches: [ master, staging ]
+    # Changes that cannot affect the SDK: the performance benchmarks and their scripts, the parity tools and the README.
+    # The performance workflow itself stays in, since the actions analysis reads every workflow.
+    paths-ignore:
+      - "Benchmarks/**"
+      - "Tools/**"
+      - "README.md"
+      - ".github/scripts/benchmark_*"
+      - ".github/scripts/launch_*"
+      - ".github/scripts/perf_*"
+      - ".github/scripts/simulator.py"
+      - ".github/scripts/size_results.py"
+      - ".github/scripts/thread_safety.py"
   pull_request:
     # The branches below must be a subset of the branches above
     branches: [ master, staging ]
+    # Changes that cannot affect the SDK: the performance benchmarks and their scripts, the parity tools and the README.
+    # The performance workflow itself stays in, since the actions analysis reads every workflow.
+    paths-ignore:
+      - "Benchmarks/**"
+      - "Tools/**"
+      - "README.md"
+      - ".github/scripts/benchmark_*"
+      - ".github/scripts/launch_*"
+      - ".github/scripts/perf_*"
+      - ".github/scripts/simulator.py"
+      - ".github/scripts/size_results.py"
+      - ".github/scripts/thread_safety.py"
   schedule:
     - cron: '18 18 * * 1'
   workflow_dispatch:
