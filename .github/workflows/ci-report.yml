@@ -15,7 +15,6 @@ on:  # zizmor: ignore[dangerous-triggers] the job reads the pull request's artif
       - "Performance"
       - "Public API"
       - "Public API changelog"
-      - "Public API changes"
       - "Static analysis"
       - "Test the SDK"
       - "Test the dSYM uploader"

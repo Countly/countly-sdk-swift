@@ -6,7 +6,8 @@
 #   bash .github/scripts/public-api.sh update   rewrites the api/ files after a deliberate change; add a CHANGELOG.md line
 # The files depend on the Xcode version, so write them with the Xcode the Public API workflow selects, or take the files
 # that workflow uploads when the check fails. In check mode, PUBLIC_API_OUT names a folder for the files this Xcode
-# wrote, and on GitHub the job summary lists what changed.
+# wrote that differ from api/, PUBLIC_API_DUMPS one for every file it wrote, and on GitHub the job summary lists what
+# changed.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mode=${1:-check}
@@ -71,6 +72,10 @@ platform() {
         xcrun --sdk "$2" swift-api-digester -dump-sdk -module "$module" -I "$products" \
             -sdk "$(xcrun --sdk "$2" --show-sdk-path)" -target "$3" \
             -avoid-location -avoid-tool-args -abort-on-module-fail -o "$dumped"
+        if [ -n "${PUBLIC_API_DUMPS:-}" ]; then
+            mkdir -p "$PUBLIC_API_DUMPS/$1"
+            cp "$dumped" "$PUBLIC_API_DUMPS/$1/"
+        fi
         if [ "$mode" = update ]; then
             mkdir -p "api/$1"
             cp "$dumped" "$file"
