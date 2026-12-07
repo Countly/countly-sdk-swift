@@ -12,6 +12,7 @@ on:  # zizmor: ignore[dangerous-triggers] the job reads the pull request's artif
       - "CodeQL"
       - "Dependency Security Scan"
       - "Lint the Markdown files"
+      - "Performance"
       - "Public API"
       - "Public API changelog"
       - "Public API changes"
