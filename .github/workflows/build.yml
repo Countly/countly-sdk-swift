@@ -29,82 +29,55 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The package has no external dependencies and builds from the manifest alone, so this is
-  # the fastest signal that the sources are well formed. It runs first and everything else
-  # waits on it: a syntax error should not cost ten matrix cells.
-  package:
-    name: Resolve and build the package
-    runs-on: macos-15
+  # Every supported Apple platform, on each Xcode a hosted runner still provides: one job per Xcode, one step per
+  # platform, so a runner is started twice rather than ten times. Every platform step runs even when an earlier one
+  # fails, so one broken platform does not hide the others. Xcode 15.4 is not built: it needs macOS 14, whose hosted
+  # runners GitHub retired.
+  build:
+    name: Every platform (Xcode ${{ matrix.xcode }})
+    runs-on: macos-${{ matrix.os_version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os_version: 15, xcode: "16.4", macos: macosx15.5, ios: iphoneos18.5, tvos: appletvos18.5, watchos: watchos11.5, visionos: xros2.5 }
+          - { os_version: 26, xcode: "26.2", macos: macosx26.2, ios: iphoneos26.2, tvos: appletvos26.2, watchos: watchos26.2, visionos: xros26.2 }
     steps:
       - name: Checkout SDK code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Set up Xcode
-        run: sudo xcode-select -switch /Applications/Xcode_16.4.app
+        run: sudo xcode-select -switch /Applications/Xcode_${{ matrix.xcode }}.app
 
       - name: Report the toolchain
         run: swift --version
 
-      # `-Xswiftc -warnings-as-errors` is deliberately not used: the SDK targets five platforms
-      # with availability shims, and a warning on one of them should not block the others.
-      - name: Build the package for the host platform
-        run: swift build --target Countly
-
-      - name: Build the notification service target
-        run: swift build --target CountlyNotificationService
-
-  # Every supported Apple platform, on each Xcode a hosted runner still provides. `xcodebuild` is
-  # used rather than `swift build` because only it can target the device SDKs.
-  # Xcode 15.4 is not built: it needs macOS 14, whose hosted runners GitHub retired.
-  build:
-    name: ${{ matrix.env.platform }} (Xcode ${{ matrix.env.xcode }})
-    needs: package
-    runs-on: macos-${{ matrix.env.os_version }}
-    strategy:
-      fail-fast: false
-      matrix:
-        env:
-          [
-            { os_version: 15, platform: "macOS",    sdk: "macosx15.5",    xcode: "16.4" },
-            { os_version: 15, platform: "iOS",      sdk: "iphoneos18.5",  xcode: "16.4" },
-            { os_version: 15, platform: "tvOS",     sdk: "appletvos18.5", xcode: "16.4" },
-            { os_version: 15, platform: "watchOS",  sdk: "watchos11.5",   xcode: "16.4" },
-            { os_version: 15, platform: "visionOS", sdk: "xros2.5",       xcode: "16.4" },
-            { os_version: 26, platform: "macOS",    sdk: "macosx26.2",    xcode: "26.2" },
-            { os_version: 26, platform: "iOS",      sdk: "iphoneos26.2",  xcode: "26.2" },
-            { os_version: 26, platform: "tvOS",     sdk: "appletvos26.2", xcode: "26.2" },
-            { os_version: 26, platform: "watchOS",  sdk: "watchos26.2",   xcode: "26.2" },
-            { os_version: 26, platform: "visionOS", sdk: "xros26.2",      xcode: "26.2" }
-          ]
-    steps:
-      - name: Checkout SDK code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Set up Xcode
-        run: sudo xcode-select -switch /Applications/Xcode_${{ matrix.env.xcode }}.app
-
-      # `generic/platform=` builds for the platform without resolving a concrete device, so no
-      # simulator has to be booted. CODE_SIGNING_ALLOWED=NO because the device SDKs would
-      # otherwise want a team and a provisioning profile that CI has no business holding.
-      - name: Build every target for ${{ matrix.env.sdk }}
+      # The package has no external dependencies and builds from the manifest alone, so this is the fastest signal that
+      # the sources are well formed. `-Xswiftc -warnings-as-errors` is deliberately not used: the SDK targets five
+      # platforms with availability shims, and a warning on one of them should not block the others.
+      - name: Build the package with SwiftPM for the host platform
         run: |
-          xcodebuild build \
-            -scheme Countly-Package \
-            -sdk ${{ matrix.env.sdk }} \
-            -destination 'generic/platform=${{ matrix.env.platform }}' \
-            CODE_SIGNING_ALLOWED=NO
+          swift build --target Countly
+          swift build --target CountlyNotificationService
 
-      # The test target is compiled on every platform too, without running anything.
-      #
-      # A test that touches a platform-guarded type has to carry the same guard, and nothing
-      # catches a missing one except compiling there. The suites that actually run are gated on
-      # simulator availability and are marked advisory, so a test-only compile break would
-      # otherwise be reported in a job that cannot fail the run. This is cheap, needs no
-      # simulator, and fails loudly.
-      - name: Compile the tests for ${{ matrix.env.sdk }}
-        run: |
-          xcodebuild build-for-testing \
-            -scheme Countly-Package \
-            -destination 'generic/platform=${{ matrix.env.platform }}' \
-            CODE_SIGNING_ALLOWED=NO
+      - name: macOS
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/build_platform.sh macOS ${{ matrix.macos }}
+
+      - name: iOS
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/build_platform.sh iOS ${{ matrix.ios }}
+
+      - name: tvOS
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/build_platform.sh tvOS ${{ matrix.tvos }}
+
+      - name: watchOS
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/build_platform.sh watchOS ${{ matrix.watchos }}
+
+      - name: visionOS
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/build_platform.sh visionOS ${{ matrix.visionos }}
 
   # The SDK version travels in every request as `sdk_version`, and it is also written into the
   # changelog. Those two drifting apart is silent on the wire but wrong in the dashboard, so it
