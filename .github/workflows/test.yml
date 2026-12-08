@@ -15,10 +15,34 @@ on:
     branches:
       - master
       - staging
+    # Changes that cannot affect the SDK: the performance benchmarks and their scripts, the parity tools and the README.
+    paths-ignore:
+      - "Benchmarks/**"
+      - "Tools/**"
+      - "README.md"
+      - ".github/workflows/performance.yml"
+      - ".github/scripts/benchmark_*"
+      - ".github/scripts/launch_*"
+      - ".github/scripts/perf_*"
+      - ".github/scripts/simulator.py"
+      - ".github/scripts/size_results.py"
+      - ".github/scripts/thread_safety.py"
   pull_request:
     branches:
       - master
       - staging
+    # Changes that cannot affect the SDK: the performance benchmarks and their scripts, the parity tools and the README.
+    paths-ignore:
+      - "Benchmarks/**"
+      - "Tools/**"
+      - "README.md"
+      - ".github/workflows/performance.yml"
+      - ".github/scripts/benchmark_*"
+      - ".github/scripts/launch_*"
+      - ".github/scripts/perf_*"
+      - ".github/scripts/simulator.py"
+      - ".github/scripts/size_results.py"
+      - ".github/scripts/thread_safety.py"
   workflow_dispatch:
 
 concurrency:
@@ -140,19 +164,12 @@ jobs:
   # these advisory: a red cell is reported and worth looking at, but the macOS job above is
   # what decides whether the pull request is green.
   #
-  # Only the newest Xcode row is covered. The account has a single concurrent macOS runner, so
-  # every matrix cell runs strictly after the previous one, and widening this to the other
-  # rows would put a pull request into the hours.
+  # They start with the macOS job rather than after it: the organization's macOS runners take
+  # several jobs at once, so waiting for macOS only made the run longer, and these cells are
+  # the diagnostics, so a red macOS job is exactly when their result is worth having. Only the
+  # newest Xcode row is covered.
   simulators:
     name: xcodebuild test (${{ matrix.platform }})
-    # `needs` here is for sequencing, not for gating. The account has one concurrent
-    # macOS runner, so this keeps the simulator cells behind the macOS job rather than
-    # fighting it for the runner. Without `if: always()` a plain `needs` also stops them
-    # running whenever macOS is red, which is backwards: these cells are the diagnostics,
-    # so a failure is exactly when their result is worth having. One flaky macOS test was
-    # otherwise enough to lose the signal from all four other platforms at once.
-    needs: macos
-    if: always()
     runs-on: macos-15
     continue-on-error: true
     strategy:
@@ -219,8 +236,7 @@ jobs:
       # Coverage is instrumented on iOS only. It is the widest build -- it is the one that
       # compiles `WebViewManager`, `OverlayWindow` and the notification service, which macOS
       # leaves out -- so it is the number worth having next to the macOS one. Instrumenting
-      # the other three would add runner time for figures nobody reads, on a single concurrent
-      # macOS runner where every matrix cell is serialised behind the last.
+      # the other three would add runner time for figures nobody reads.
       - name: Run the test suite
         run: |
           set -o pipefail
@@ -231,8 +247,8 @@ jobs:
             -enableCodeCoverage ${{ matrix.platform == 'iOS' && 'YES' || 'NO' }} \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild.log
 
-      # See the macOS job for why this exists. Simulators are where it matters most:
-      # every matrix cell here is serialised behind the last on one macOS runner.
+      # See the macOS job for why this exists. Simulators are where it matters most: each cell
+      # boots a whole device on the runner before the first test runs.
       - name: Check whether the runner was starved
         if: always()
         run: |
@@ -302,15 +318,13 @@ jobs:
   # branch ends up with twenty bot comments, and a per platform comparison table cannot be
   # written by a job that only knows about its own platform.
   #
-  # ubuntu-latest, not macos: this job downloads artifacts and runs python, and the account has
-  # a single concurrent macOS runner that the test jobs above should not have to queue behind.
+  # ubuntu-latest, not macos: this job downloads artifacts and runs python, and macOS runners
+  # are the scarce ones the test jobs above should not have to share.
   report:
     name: Report the results on the pull request
     needs: [macos, simulators]
     # `always()` is load bearing: without it a failing macOS job would skip this and produce no
-    # report, which is exactly the run where the report matters most. It used to be needed for a
-    # second reason too, that `simulators` was skipped outright whenever `macos` failed. That is
-    # fixed at the cause now, on the `simulators` job itself, rather than worked around here.
+    # report, which is exactly the run where the report matters most.
     if: always()
     runs-on: ubuntu-latest
     permissions:

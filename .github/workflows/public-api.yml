@@ -3,11 +3,37 @@ name: Public API
 # Fails when the public API of the Countly or CountlyNotificationService module on a supported platform differs from
 # its file in api/<platform>/. A deliberate change is recorded with `bash .github/scripts/public-api.sh update` on the
 # Xcode selected below, or with the files this workflow uploads when the check fails, and needs a CHANGELOG.md line.
+# On a pull request the same build is also compared with the api/ files of the base branch, which this check keeps
+# current there: the changes are listed in a comment, and one that breaks apps needs a CHANGELOG.md entry.
 on:
   push:
     branches: [master, staging]
+    # Changes that cannot affect the SDK: the performance benchmarks and their scripts, the parity tools and the README.
+    paths-ignore:
+      - "Benchmarks/**"
+      - "Tools/**"
+      - "README.md"
+      - ".github/workflows/performance.yml"
+      - ".github/scripts/benchmark_*"
+      - ".github/scripts/launch_*"
+      - ".github/scripts/perf_*"
+      - ".github/scripts/simulator.py"
+      - ".github/scripts/size_results.py"
+      - ".github/scripts/thread_safety.py"
   pull_request:
     branches: [master, staging]
+    # Changes that cannot affect the SDK: the performance benchmarks and their scripts, the parity tools and the README.
+    paths-ignore:
+      - "Benchmarks/**"
+      - "Tools/**"
+      - "README.md"
+      - ".github/workflows/performance.yml"
+      - ".github/scripts/benchmark_*"
+      - ".github/scripts/launch_*"
+      - ".github/scripts/perf_*"
+      - ".github/scripts/simulator.py"
+      - ".github/scripts/size_results.py"
+      - ".github/scripts/thread_safety.py"
   workflow_dispatch:
 
 concurrency:
@@ -22,10 +48,13 @@ jobs:
     name: The public API on every platform is the one the api/ files record
     # The api/ files are written with Xcode 27.0, which GitHub ships only on its xcode-27 preview image.
     runs-on: xcode-27
+    outputs:
+      report: ${{ steps.report.outputs.report }}
     steps:
       - name: Checkout SDK code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Set up Xcode
@@ -34,6 +63,7 @@ jobs:
       - name: Compare the public API on every platform with the api/ files
         env:
           PUBLIC_API_OUT: ${{ runner.temp }}/public-api
+          PUBLIC_API_DUMPS: ${{ runner.temp }}/public-api-dumps
         run: bash .github/scripts/public-api.sh check
 
       - name: Upload the API files this Xcode wrote
@@ -43,3 +73,83 @@ jobs:
           name: public-api
           path: ${{ runner.temp }}/public-api
           if-no-files-found: ignore
+
+      # The first parent of the pull request's merge commit is the base branch it merges into, and its api/ files record
+      # the base's public API as this Xcode writes it, so the head's API is compared with them rather than with a second
+      # build of the base.
+      - name: Compare the public API with the base branch
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: |
+          : > "$RUNNER_TEMP/breaking.txt"
+          : > "$RUNNER_TEMP/added.txt"
+          for dumped in "$RUNNER_TEMP"/public-api-dumps/*/*.json; do
+            [ -f "$dumped" ] || continue
+            platform=$(basename "$(dirname "$dumped")")
+            module=$(basename "$dumped" .json)
+            base="$RUNNER_TEMP/base-api/$platform/$module.json"
+            mkdir -p "$(dirname "$base")"
+            if ! git show "HEAD^1:api/$platform/$module.json" > "$base" 2> /dev/null; then
+              echo "The base branch records no public API for $module on $platform, so it is not compared."
+              continue
+            fi
+            xcrun swift-api-digester -diagnose-sdk -input-paths "$base" -input-paths "$dumped" -o "$RUNNER_TEMP/$platform-$module.txt"
+            grep -v -e '^/\*' -e '^$' "$RUNNER_TEMP/$platform-$module.txt" >> "$RUNNER_TEMP/breaking.txt" || true
+            xcrun swift-api-digester -diagnose-sdk -input-paths "$dumped" -input-paths "$base" -o "$RUNNER_TEMP/$platform-$module-reverse.txt"
+            # Compared the other way round, a declaration only the head has is one the digester calls removed.
+            awk '/^\/\*/ { removed = ($0 == "/* Removed Decls */"); next } removed && NF { sub(/ has been removed$/, ""); print }' \
+              "$RUNNER_TEMP/$platform-$module-reverse.txt" >> "$RUNNER_TEMP/added.txt"
+          done
+          sort -u -o "$RUNNER_TEMP/breaking.txt" "$RUNNER_TEMP/breaking.txt"
+          sort -u -o "$RUNNER_TEMP/added.txt" "$RUNNER_TEMP/added.txt"
+
+      - name: Report the public API changes
+        id: report
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: bash .github/scripts/public_api_report.sh "$RUNNER_TEMP/breaking.txt" "$RUNNER_TEMP/added.txt"
+
+      - name: Upload the CI report fragment
+        if: ${{ !cancelled() && steps.report.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-report-public-api
+          path: ${{ runner.temp }}/ci-report-public-api
+          if-no-files-found: ignore
+
+      - name: Require a CHANGELOG entry for breaking changes
+        if: ${{ !cancelled() && steps.report.outcome == 'success' }}
+        run: |
+          if [ ! -s "$RUNNER_TEMP/breaking.txt" ]; then
+            exit 0
+          fi
+          if git diff --quiet HEAD^1 HEAD -- CHANGELOG.md; then
+            echo "::error title=Breaking API change::This pull request breaks the public API without a CHANGELOG.md entry. The job summary lists each break."
+            exit 1
+          fi
+          echo "::warning title=Breaking API change::This pull request breaks the public API. Check that CHANGELOG.md marks it as a breaking change."
+
+  comment:
+    name: Comment the public API changes
+    needs: public-api
+    # A fork's or Dependabot's pull request only gets a read-only token, so its report stays in the job summary.
+    if: >-
+      always() && github.event_name == 'pull_request' && needs.public-api.outputs.report != '' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Post or update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          REPORT: ${{ needs.public-api.outputs.report }}
+        run: |
+          id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" --jq \
+            '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- countly-public-api -->"))) | .id' | tail -n 1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$id" -f "body=$REPORT" > /dev/null
+          elif ! grep -qx 'No public API change.' <<< "$REPORT"; then
+            gh api --method POST "repos/$REPO/issues/$PR/comments" -f "body=$REPORT" > /dev/null
+          fi

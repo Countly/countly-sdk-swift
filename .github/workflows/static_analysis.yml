@@ -2,10 +2,34 @@ name: Static analysis
 
 on:
   pull_request:
+    # Changes that cannot affect the SDK: the performance benchmarks and their scripts, the parity tools and the README.
+    paths-ignore:
+      - "Benchmarks/**"
+      - "Tools/**"
+      - "README.md"
+      - ".github/workflows/performance.yml"
+      - ".github/scripts/benchmark_*"
+      - ".github/scripts/launch_*"
+      - ".github/scripts/perf_*"
+      - ".github/scripts/simulator.py"
+      - ".github/scripts/size_results.py"
+      - ".github/scripts/thread_safety.py"
   push:
     branches:
       - master
       - staging
+    # Changes that cannot affect the SDK: the performance benchmarks and their scripts, the parity tools and the README.
+    paths-ignore:
+      - "Benchmarks/**"
+      - "Tools/**"
+      - "README.md"
+      - ".github/workflows/performance.yml"
+      - ".github/scripts/benchmark_*"
+      - ".github/scripts/launch_*"
+      - ".github/scripts/perf_*"
+      - ".github/scripts/simulator.py"
+      - ".github/scripts/size_results.py"
+      - ".github/scripts/thread_safety.py"
   workflow_dispatch:
 
 permissions:
