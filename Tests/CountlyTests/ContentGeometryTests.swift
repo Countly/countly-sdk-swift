@@ -140,6 +140,52 @@ final class ContentGeometryTests: XCTestCase {
             XCTAssertEqual(CGRect(origin: offset, size: size), expected, "insets: \(insets)")
         }
     }
+
+    // MARK: - The safe area the page is told of
+
+    /// Without a cutout an immersive page stays under a status bar the app keeps
+    /// visible, so the page is told of it and keeps its content clear.
+    func testAPageIsToldOfAVisibleStatusBarOnAPhoneWithoutCutout() {
+        let insets = ContentGeometry.pageSafeAreaInsets(viewInsets: plain, windowInsets: plain, displayOption: .immersive)
+
+        XCTAssertEqual(insets, UIEdgeInsets(top: 20, left: 0, bottom: 0, right: 0))
+    }
+
+    /// On an iPad with its status bar visible the page is told of the status bar,
+    /// not of the home indicator, which immersive content covers.
+    func testAPageIsToldOfTheStatusBarButNotTheHomeIndicatorOnAnIPad() {
+        let iPad = UIEdgeInsets(top: 24, left: 0, bottom: 20, right: 0)
+
+        let insets = ContentGeometry.pageSafeAreaInsets(viewInsets: iPad, windowInsets: iPad, displayOption: .immersive)
+
+        XCTAssertEqual(insets, UIEdgeInsets(top: 24, left: 0, bottom: 0, right: 0))
+    }
+
+    /// Below a cutout the page is moved clear of it, so it is told of nothing,
+    /// wherever its web view sits while it measures.
+    func testAPageBelowACutoutIsToldOfNoInset() {
+        let atTheTop = UIEdgeInsets(top: 59, left: 0, bottom: 0, right: 0)
+        let overTheIndicator = UIEdgeInsets(top: 0, left: 0, bottom: 34, right: 0)
+
+        XCTAssertEqual(ContentGeometry.pageSafeAreaInsets(viewInsets: atTheTop, windowInsets: notched, displayOption: .immersive), .zero)
+        XCTAssertEqual(ContentGeometry.pageSafeAreaInsets(viewInsets: overTheIndicator, windowInsets: notched, displayOption: .immersive), .zero)
+    }
+
+    /// Safe area mode moves the page below the status bar, so it is told of nothing.
+    func testASafeAreaPageIsToldOfNoInset() {
+        let insets = ContentGeometry.pageSafeAreaInsets(viewInsets: plain, windowInsets: plain, displayOption: .safeArea)
+
+        XCTAssertEqual(insets, .zero)
+    }
+
+    /// Held sideways the side insets are left out by the SDK, so the page is told of none.
+    func testAPageHeldSidewaysIsToldOfNoSideInset() {
+        let sidewaysInsets = UIEdgeInsets(top: 0, left: 59, bottom: 21, right: 59)
+
+        let insets = ContentGeometry.pageSafeAreaInsets(viewInsets: sidewaysInsets, windowInsets: sidewaysInsets, displayOption: .immersive)
+
+        XCTAssertEqual(insets, .zero)
+    }
 }
 
 #endif

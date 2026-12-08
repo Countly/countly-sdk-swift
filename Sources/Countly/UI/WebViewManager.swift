@@ -477,7 +477,9 @@ final class WebViewManager: NSObject {
         #if os(macOS)
         let web = WKWebView(frame: targetFrame, configuration: configuration)
         #else
-        let web: WKWebView = ContentWebView(frame: targetFrame, configuration: configuration)
+        let contentWebView = ContentWebView(frame: targetFrame, configuration: configuration)
+        contentWebView.displayOption = core.config.content.webViewDisplayOption
+        let web: WKWebView = contentWebView
         #endif
         web.navigationDelegate = self
         #if os(macOS)

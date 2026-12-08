@@ -76,16 +76,25 @@ final class PassThroughBackgroundView: UIView {
     }
 }
 
-/// The web view a content or feedback widget page is shown in, telling the page of
-/// no safe area.
+/// The web view a content or feedback widget page is shown in, telling the page
+/// only of the safe area the SDK does not already leave out.
 ///
 /// The size reported to the server already leaves the cutout out, and in the safe
 /// area display option the system bars too, and the page is placed clear of them.
 /// A page reading env(safe-area-inset-*) would leave them out a second time, by
-/// insets that depend on where the web view was when the page read them.
+/// insets that depend on where the web view was when the page read them. A status
+/// bar the SDK does not move the page below stays reported, so the page keeps its
+/// content clear of it. See `ContentGeometry.pageSafeAreaInsets`.
 final class ContentWebView: WKWebView {
 
-    override var safeAreaInsets: UIEdgeInsets { .zero }
+    /// The display option the page is placed under.
+    var displayOption: WebViewDisplayOption = .immersive
+
+    override var safeAreaInsets: UIEdgeInsets {
+        ContentGeometry.pageSafeAreaInsets(viewInsets: super.safeAreaInsets,
+                                           windowInsets: window?.safeAreaInsets ?? .zero,
+                                           displayOption: displayOption)
+    }
 }
 
 #elseif os(macOS)

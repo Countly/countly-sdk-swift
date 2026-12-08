@@ -123,6 +123,19 @@ enum ContentGeometry {
         return offset
     }
 
+    /// The safe area a content or feedback widget page is told of, given its web
+    /// view's own insets and those of the window it is shown in.
+    ///
+    /// Only the top inset the web view lies under, such as a visible status bar,
+    /// and only while `placementOffset` leaves the top of the screen in place. Every
+    /// other inset is one the SDK already left out of the size and the placement.
+    static func pageSafeAreaInsets(viewInsets: UIEdgeInsets,
+                                   windowInsets: UIEdgeInsets,
+                                   displayOption: WebViewDisplayOption) -> UIEdgeInsets {
+        guard placementOffset(insets: windowInsets, displayOption: displayOption).y == 0 else { return .zero }
+        return UIEdgeInsets(top: viewInsets.top, left: 0, bottom: 0, right: 0)
+    }
+
     /// Whether the top inset is a hardware cutout rather than a status bar.
     private static func hasTopNotch(_ insets: UIEdgeInsets) -> Bool {
         insets.top >= notchInsetThreshold
