@@ -386,7 +386,7 @@ final class WebViewManager: NSObject {
         // matters where a controller can be presented modally at all.
         controller.modalPresentationStyle = .overFullScreen
 
-        controller.hidesStatusBar = core.config.content.webViewDisplayOption == .immersive
+        controller.isImmersive = core.config.content.webViewDisplayOption == .immersive
         #endif
         controller.sizeChangeHandler = { [weak self] settled in
             self?.handleInterfaceSizeChange(reportToPage: settled)
@@ -2249,16 +2249,21 @@ final class WebViewController: UIViewController {
     /// corrected there, and the page is told about its new room only then.
     var sizeChangeHandler: ((_ settled: Bool) -> Void)?
 
-    /// Whether the status bar is hidden while the overlay is up.
+    /// Whether the content is shown in the immersive display option, which hides
+    /// the status bar and lets the home indicator fade out while the overlay is up.
     ///
     /// The overlay is the topmost full screen window, so this controller, not the
-    /// application's, decides the status bar for as long as it is shown.
-    var hidesStatusBar = false
+    /// application's, decides both for as long as it is shown.
+    var isImmersive = false
 
     #if os(iOS)
     /// Hidden in the immersive display option, which places the page under where
     /// the status bar would be drawn.
-    override var prefersStatusBarHidden: Bool { hidesStatusBar }
+    override var prefersStatusBarHidden: Bool { isImmersive }
+
+    /// Faded out in the immersive display option, which places the page over
+    /// where the home indicator is drawn.
+    override var prefersHomeIndicatorAutoHidden: Bool { isImmersive }
     #endif
 
     var contentView: UIView? {

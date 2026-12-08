@@ -1053,6 +1053,32 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
         XCTAssertNotNil(controller)
         XCTAssertEqual(onMain { controller?.prefersStatusBarHidden }, false)
     }
+
+    /// Immersive content reaches the bottom of the screen, so the home indicator
+    /// fades out rather than being drawn over what sits at the bottom of the page.
+    func testImmersiveContentHidesTheHomeIndicator() {
+        let countly = startInstance { $0.content.webViewDisplayOption = .immersive }
+
+        let manager = present(countly, url: "https://example.com/o/sdk/content")
+        waitForLoad(manager)
+
+        let controller = onMain { manager.webView?.window?.rootViewController as? WebViewController }
+        XCTAssertNotNil(controller)
+        XCTAssertEqual(onMain { controller?.prefersHomeIndicatorAutoHidden }, true)
+    }
+
+    /// Safe area mode keeps the page above the home indicator, so the indicator
+    /// stays as the application had it.
+    func testSafeAreaContentKeepsTheHomeIndicator() {
+        let countly = startInstance { $0.content.webViewDisplayOption = .safeArea }
+
+        let manager = present(countly, url: "https://example.com/o/sdk/content")
+        waitForLoad(manager)
+
+        let controller = onMain { manager.webView?.window?.rootViewController as? WebViewController }
+        XCTAssertNotNil(controller)
+        XCTAssertEqual(onMain { controller?.prefersHomeIndicatorAutoHidden }, false)
+    }
     #endif
 
     // MARK: - Reading the queue
