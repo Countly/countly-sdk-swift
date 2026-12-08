@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds the launch benchmark app (Benchmarks/LaunchApp) for the iOS simulator: with an SDK checkout linked statically,
 # as Swift Package Manager links it into an app, and started in didFinishLaunching, or without the SDK at all. The app
-# carries APP_SCREENS feature screens (2000 when unset, an executable of about 18 MB, a mid-size app's), built
-# once into the module AppScreens next to the .app's folder and linked into every build. Its executable is stripped
+# carries APP_FEATURES features (140 when unset, an executable of about 10 MB, a casual app's), built once into the
+# module AppFeatures in app-features next to the .app's folder and linked into every build. Its executable is stripped
 # as Xcode strips an app it archives, so its size is what the app ships.
 #   $1 SDK checkout, or "-" for the app without the SDK
 #   $2 bundle identifier
@@ -17,12 +17,11 @@ work=$4
 variant=${5:-}
 sources=$(cd "$(dirname "$0")/../../Benchmarks/LaunchApp" && pwd)
 
-screens="$(dirname "$app")/../app-screens"
-if [ ! -f "$screens/libAppScreens.a" ]; then
-  jobs=$(sysctl -n hw.ncpu)
-  python3 "$sources/screens.py" "${APP_SCREENS:-2000}" "$jobs" "$screens/sources"
-  (cd "$screens" && xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios15.0-simulator -O -j"$jobs" \
-    -parse-as-library -emit-library -static -emit-module -module-name AppScreens -o libAppScreens.a sources/*.swift)
+features="$(dirname "$app")/../app-features"
+if [ ! -f "$features/libAppFeatures.a" ]; then
+  python3 "$sources/features.py" "${APP_FEATURES:-140}" "$features/sources"
+  (cd "$features" && xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios15.0-simulator -O -j"$(sysctl -n hw.ncpu)" \
+    -parse-as-library -emit-library -static -emit-module -module-name AppFeatures -o libAppFeatures.a sources/*.swift)
 fi
 
 rm -rf "$app"
@@ -39,7 +38,7 @@ if [ "$sdk" != "-" ]; then
   cp -R "$products/Countly_Countly.bundle" "$app/"
 fi
 xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios15.0-simulator -O -parse-as-library -Xlinker -dead_strip \
-  -I "$screens" "$screens/libAppScreens.a" ${flags[@]+"${flags[@]}"} "$sources/LaunchApp.swift" -o "$app/LaunchApp"
+  -I "$features" "$features/libAppFeatures.a" ${flags[@]+"${flags[@]}"} "$sources/LaunchApp.swift" -o "$app/LaunchApp"
 # no flags removes every symbol, Xcode's strip style for an application
 xcrun strip "$app/LaunchApp"
 sed "s/BUNDLE_ID/$bundle_id/" "$sources/Info.plist" > "$app/Info.plist"
