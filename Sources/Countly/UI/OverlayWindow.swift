@@ -84,16 +84,21 @@ final class PassThroughBackgroundView: UIView {
 /// A page reading env(safe-area-inset-*) would leave them out a second time, by
 /// insets that depend on where the web view was when the page read them. A status
 /// bar the SDK does not move the page below stays reported, so the page keeps its
-/// content clear of it. See `ContentGeometry.pageSafeAreaInsets`.
+/// content clear of it. See `ContentGeometry.pageSafeAreaInsets`. visionOS has no
+/// status bar, so there the page is told of no safe area at all.
 final class ContentWebView: WKWebView {
 
     /// The display option the page is placed under.
     var displayOption: WebViewDisplayOption = .immersive
 
     override var safeAreaInsets: UIEdgeInsets {
-        ContentGeometry.pageSafeAreaInsets(viewInsets: super.safeAreaInsets,
-                                           windowInsets: window?.safeAreaInsets ?? .zero,
-                                           displayOption: displayOption)
+        #if os(iOS)
+        return ContentGeometry.pageSafeAreaInsets(viewInsets: super.safeAreaInsets,
+                                                  windowInsets: window?.safeAreaInsets ?? .zero,
+                                                  displayOption: displayOption)
+        #else
+        return .zero
+        #endif
     }
 }
 
