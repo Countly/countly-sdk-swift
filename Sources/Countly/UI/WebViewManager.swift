@@ -474,7 +474,11 @@ final class WebViewManager: NSObject {
         surfaceAtPlacement = surface
         core.logger.d(Self.module, "present", "the presentation frames were computed, webViewFrame: [\(targetFrame.logValue)], surface: [\(surface.logValue)], backgroundFrame: [\(background.bounds.logValue)]")
 
+        #if os(macOS)
         let web = WKWebView(frame: targetFrame, configuration: configuration)
+        #else
+        let web: WKWebView = ContentWebView(frame: targetFrame, configuration: configuration)
+        #endif
         web.navigationDelegate = self
         #if os(macOS)
         // `WKWebView.scrollView` is iOS only, and an NSView is transparent unless

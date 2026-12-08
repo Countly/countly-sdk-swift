@@ -8,6 +8,7 @@
 
 #if os(iOS) || os(visionOS)
 import UIKit
+import WebKit
 
 /// The window SDK-rendered content is presented in.
 ///
@@ -73,6 +74,18 @@ final class PassThroughBackgroundView: UIView {
         }
         return nil
     }
+}
+
+/// The web view a content or feedback widget page is shown in, telling the page of
+/// no safe area.
+///
+/// The size reported to the server already leaves the cutout out, and in the safe
+/// area display option the system bars too, and the page is placed clear of them.
+/// A page reading env(safe-area-inset-*) would leave them out a second time, by
+/// insets that depend on where the web view was when the page read them.
+final class ContentWebView: WKWebView {
+
+    override var safeAreaInsets: UIEdgeInsets { .zero }
 }
 
 #elseif os(macOS)

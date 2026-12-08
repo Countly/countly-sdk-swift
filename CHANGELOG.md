@@ -23,6 +23,7 @@
 * Fixed the stack trace of an error recorded with "recordError" or "recordException" without one. It now starts at the call that recorded the error instead of inside the SDK, so the crash location is the application's code. Such errors can be grouped anew after the update.
 * Mitigated an issue where, on an iPhone held sideways, content reached the rounded corner away from the camera cutout, so a close button there could not be tapped. Content now keeps clear of the safe area on both sides, and the screen size sent with the content request matches.
 * Mitigated an issue where, in the immersive display mode, the status bar was drawn over content and covered a close button at its top on devices without a camera cutout. The status bar is now hidden while such content is shown.
+* Mitigated an issue where, on devices with a camera cutout or a home indicator, content could be drawn higher or lower than designed, such as a centered modal sitting half the home indicator's height higher, because the content page also kept clear of screen edges the SDK had already left out.
 
 ## 26.8.0
 

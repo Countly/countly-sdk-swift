@@ -519,6 +519,42 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
         waitForLoad(manager)
     }
 
+    #if !os(macOS)
+    /// The page is told of no safe area, wherever the overlay has one.
+    ///
+    /// The size reported to the server already leaves the cutout out, and the page
+    /// is placed clear of it, so a page reading env(safe-area-inset-*) would leave
+    /// it out a second time. A plain view at the page's frame shows the insets are
+    /// really there.
+    func testThePageIsToldOfNoSafeAreaWhereTheOverlayHasOne() {
+        let countly = startInstance()
+        let manager = present(countly)
+        let added = UIEdgeInsets(top: 62, left: 62, bottom: 34, right: 62)
+
+        let measured: (page: UIEdgeInsets, plain: UIEdgeInsets)? = onMain {
+            guard let page = self.page(of: manager),
+                  let container = page.superview,
+                  let controller = page.window?.rootViewController else { return nil }
+            controller.additionalSafeAreaInsets = added
+            let plain = UIView(frame: page.frame)
+            container.addSubview(plain)
+            defer { plain.removeFromSuperview() }
+            controller.view.layoutIfNeeded()
+            return (page.safeAreaInsets, plain.safeAreaInsets)
+        }
+
+        guard let measured else {
+            XCTFail("the page is not in an overlay window")
+            return
+        }
+        XCTAssertGreaterThanOrEqual(measured.plain.top, added.top, "a plain view at the page's frame must be under the inset, or the case proves nothing")
+        XCTAssertGreaterThanOrEqual(measured.plain.bottom, added.bottom)
+        XCTAssertGreaterThanOrEqual(measured.plain.left, added.left)
+        XCTAssertGreaterThanOrEqual(measured.plain.right, added.right)
+        XCTAssertEqual(measured.page, .zero)
+    }
+    #endif
+
     /// A widget reports itself visible as soon as it loads, because it renders
     /// immediately and never sends a shown event of its own.
     func testAWidgetIsReportedVisibleOnceItLoads() {
