@@ -24,6 +24,7 @@
 * Mitigated an issue where, on an iPhone held sideways, content reached the rounded corner away from the camera cutout, so a close button there could not be tapped. Content now keeps clear of the safe area on both sides, and the screen size sent with the content request matches.
 * Mitigated an issue where, in the immersive display mode, the status bar was drawn over content and covered a close button at its top on devices without a camera cutout, and the home indicator was drawn over content at the bottom of the screen. While such content is shown, the home indicator now fades out, and the status bar is hidden in apps that let their view controllers decide the status bar, the default.
 * Mitigated an issue where, on devices with a camera cutout or a home indicator, content could be drawn higher or lower than designed, such as a centered modal sitting half the home indicator's height higher, because the content page also kept clear of screen edges the SDK had already left out. Content still keeps clear of a status bar the app leaves visible, such as on an iPad or an iPhone without a camera cutout.
+* Mitigated an issue where, on an iPhone with a camera cutout, the screen size sent with the content request for the orientation the device was not in was one cutout too wide or too short, so content placed for that orientation, such as after turning the device, could be laid out for the wrong size.
 
 ## 26.8.0
 

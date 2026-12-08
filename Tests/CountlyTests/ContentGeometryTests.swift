@@ -186,6 +186,50 @@ final class ContentGeometryTests: XCTestCase {
 
         XCTAssertEqual(insets, .zero)
     }
+
+    // MARK: - The size reported for the other orientation
+
+    /// Upright with a cutout, the sideways size leaves the cutout out on both
+    /// sides, not once.
+    func testUprightWithACutoutGivesTheExactSidewaysSize() {
+        let size = ContentGeometry.otherOrientationSize(of: CGSize(width: 402, height: 815), insets: notched)
+
+        XCTAssertEqual(size, CGSize(width: 756, height: 402))
+    }
+
+    /// Held sideways with a cutout, the upright size leaves the cutout out once,
+    /// at the top.
+    func testSidewaysWithACutoutGivesTheExactUprightSize() {
+        let insets = UIEdgeInsets(top: 0, left: 59, bottom: 21, right: 59)
+
+        let size = ContentGeometry.otherOrientationSize(of: CGSize(width: 756, height: 402), insets: insets)
+
+        XCTAssertEqual(size, CGSize(width: 402, height: 815))
+    }
+
+    /// In safe area mode the cutout follows the same rule, and the system bars
+    /// carry over turned on their side.
+    func testSafeAreaAppliesTheCutoutRule() {
+        let sidewaysInsets = UIEdgeInsets(top: 0, left: 59, bottom: 21, right: 59)
+
+        XCTAssertEqual(ContentGeometry.otherOrientationSize(of: CGSize(width: 402, height: 781), insets: notched),
+                       CGSize(width: 722, height: 402))
+        XCTAssertEqual(ContentGeometry.otherOrientationSize(of: CGSize(width: 756, height: 381), insets: sidewaysInsets),
+                       CGSize(width: 381, height: 815))
+    }
+
+    /// Without a cutout the size is turned on its side, upright or sideways, phone
+    /// or iPad.
+    func testWithoutACutoutTheSizeIsTurnedOnItsSide() {
+        let iPad = UIEdgeInsets(top: 24, left: 0, bottom: 20, right: 0)
+
+        XCTAssertEqual(ContentGeometry.otherOrientationSize(of: CGSize(width: 375, height: 667), insets: plain),
+                       CGSize(width: 667, height: 375))
+        XCTAssertEqual(ContentGeometry.otherOrientationSize(of: CGSize(width: 667, height: 375), insets: .zero),
+                       CGSize(width: 375, height: 667))
+        XCTAssertEqual(ContentGeometry.otherOrientationSize(of: CGSize(width: 834, height: 1210), insets: iPad),
+                       CGSize(width: 1210, height: 834))
+    }
 }
 
 #endif

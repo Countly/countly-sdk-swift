@@ -41,6 +41,11 @@ enum ContentGeometry {
 
     static var safeAreaDescription: String { "none" }
 
+    /// The size turned on its side: a panel has no cutout to account for.
+    static func otherOrientationSize(of size: CGSize) -> CGSize {
+        CGSize(width: size.height, height: size.width)
+    }
+
 #else
 
     /// A top inset at least this large is a hardware cutout rather than an ordinary
@@ -134,6 +139,28 @@ enum ContentGeometry {
                                    displayOption: WebViewDisplayOption) -> UIEdgeInsets {
         guard placementOffset(insets: windowInsets, displayOption: displayOption).y == 0 else { return .zero }
         return UIEdgeInsets(top: viewInsets.top, left: 0, bottom: 0, right: 0)
+    }
+
+    /// The size a page is laid out against in the orientation the device is not in,
+    /// from the size and the insets of the one it is in.
+    static func otherOrientationSize(of size: CGSize) -> CGSize {
+        otherOrientationSize(of: size, insets: safeAreaInsets)
+    }
+
+    /// The size a page is laid out against in the orientation the device is not in.
+    ///
+    /// `contentSize` leaves a cutout out once at the top when upright and once on
+    /// each side when held sideways, so turning the size on its side alone would be
+    /// one cutout off. Without a cutout it is the size turned on its side, and in
+    /// safe area mode the system bars carry over turned on their side.
+    static func otherOrientationSize(of size: CGSize, insets: UIEdgeInsets) -> CGSize {
+        var other = CGSize(width: size.height, height: size.width)
+        if size.width > size.height {
+            other.height += max(insets.left, insets.right)
+        } else if hasTopNotch(insets) {
+            other.width -= insets.top
+        }
+        return other
     }
 
     /// Whether the top inset is a hardware cutout rather than a status bar.
