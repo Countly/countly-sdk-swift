@@ -519,6 +519,42 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
         waitForLoad(manager)
     }
 
+    #if !os(macOS)
+    /// The page is told of no safe area, wherever the overlay has one.
+    ///
+    /// The size reported to the server already leaves the cutout out, and the page
+    /// is placed clear of it, so a page reading env(safe-area-inset-*) would leave
+    /// it out a second time. A plain view at the page's frame shows the insets are
+    /// really there.
+    func testThePageIsToldOfNoSafeAreaWhereTheOverlayHasOne() {
+        let countly = startInstance()
+        let manager = present(countly)
+        let added = UIEdgeInsets(top: 62, left: 62, bottom: 34, right: 62)
+
+        let measured: (page: UIEdgeInsets, plain: UIEdgeInsets)? = onMain {
+            guard let page = self.page(of: manager),
+                  let container = page.superview,
+                  let controller = page.window?.rootViewController else { return nil }
+            controller.additionalSafeAreaInsets = added
+            let plain = UIView(frame: page.frame)
+            container.addSubview(plain)
+            defer { plain.removeFromSuperview() }
+            controller.view.layoutIfNeeded()
+            return (page.safeAreaInsets, plain.safeAreaInsets)
+        }
+
+        guard let measured else {
+            XCTFail("the page is not in an overlay window")
+            return
+        }
+        XCTAssertGreaterThanOrEqual(measured.plain.top, added.top, "a plain view at the page's frame must be under the inset, or the case proves nothing")
+        XCTAssertGreaterThanOrEqual(measured.plain.bottom, added.bottom)
+        XCTAssertGreaterThanOrEqual(measured.plain.left, added.left)
+        XCTAssertGreaterThanOrEqual(measured.plain.right, added.right)
+        XCTAssertEqual(measured.page, .zero)
+    }
+    #endif
+
     /// A widget reports itself visible as soon as it loads, because it renders
     /// immediately and never sends a shown event of its own.
     func testAWidgetIsReportedVisibleOnceItLoads() {
@@ -990,6 +1026,151 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
     }
     #endif
 
+    #if os(iOS)
+    /// The overlay's controller decides the status bar while content is up, so in
+    /// immersive mode it hides it: on a device with no cutout to place the page
+    /// below, a status bar drawn over the page covers whatever sits at its top.
+    func testImmersiveContentHidesTheStatusBar() {
+        let countly = startInstance { $0.content.webViewDisplayOption = .immersive }
+
+        let manager = present(countly, url: "https://example.com/o/sdk/content")
+        waitForLoad(manager)
+
+        let controller = onMain { manager.webView?.window?.rootViewController as? WebViewController }
+        XCTAssertNotNil(controller)
+        XCTAssertEqual(onMain { controller?.prefersStatusBarHidden }, true)
+    }
+
+    /// Safe area mode places the page below the status bar, so the status bar
+    /// stays where the application had it.
+    func testSafeAreaContentKeepsTheStatusBar() {
+        let countly = startInstance { $0.content.webViewDisplayOption = .safeArea }
+
+        let manager = present(countly, url: "https://example.com/o/sdk/content")
+        waitForLoad(manager)
+
+        let controller = onMain { manager.webView?.window?.rootViewController as? WebViewController }
+        XCTAssertNotNil(controller)
+        XCTAssertEqual(onMain { controller?.prefersStatusBarHidden }, false)
+    }
+
+    /// Immersive content reaches the bottom of the screen, so the home indicator
+    /// fades out rather than being drawn over what sits at the bottom of the page.
+    func testImmersiveContentHidesTheHomeIndicator() {
+        let countly = startInstance { $0.content.webViewDisplayOption = .immersive }
+
+        let manager = present(countly, url: "https://example.com/o/sdk/content")
+        waitForLoad(manager)
+
+        let controller = onMain { manager.webView?.window?.rootViewController as? WebViewController }
+        XCTAssertNotNil(controller)
+        XCTAssertEqual(onMain { controller?.prefersHomeIndicatorAutoHidden }, true)
+    }
+
+    /// Safe area mode keeps the page above the home indicator, so the indicator
+    /// stays as the application had it.
+    func testSafeAreaContentKeepsTheHomeIndicator() {
+        let countly = startInstance { $0.content.webViewDisplayOption = .safeArea }
+
+        let manager = present(countly, url: "https://example.com/o/sdk/content")
+        waitForLoad(manager)
+
+        let controller = onMain { manager.webView?.window?.rootViewController as? WebViewController }
+        XCTAssertNotNil(controller)
+        XCTAssertEqual(onMain { controller?.prefersHomeIndicatorAutoHidden }, false)
+    }
+
+    /// The overlay is the topmost full screen window, so UIKit turns the scene by
+    /// its controller: over an application locked sideways in code, the page
+    /// allows sideways only, and the application stays the way it is held.
+    func testContentAllowsOnlyTheOrientationsTheApplicationsScreenAllows() {
+        let (overlay, application) = onMain { () -> (OverlayWindow, UIWindow) in
+            let application = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+            application.rootViewController = OrientationLockedController(allowed: .landscape)
+            application.isHidden = false
+            let overlay = OverlayWindow()
+            overlay.isHidden = false
+            return (overlay, application)
+        }
+        defer { onMain { overlay.isHidden = true; application.isHidden = true } }
+
+        let allowed = onMain {
+            WebViewController.orientations(following: WebViewController.hostWindow(among: [overlay, application]), otherwise: .all)
+        }
+        XCTAssertEqual(allowed, .landscape, "the page allowed orientations the application's screen does not, so the scene could turn under it")
+    }
+
+    /// A controller presented over the whole window decides the orientations in
+    /// place of the root, as it does for UIKit.
+    func testAControllerPresentedOverTheWholeWindowDecidesTheOrientations() {
+        let (window, root, cover) = presentedOver(OrientationLockedController(allowed: .portrait), style: .fullScreen)
+        defer { onMain { window.isHidden = true } }
+
+        XCTAssertTrue(onMain { root.presentedViewController } === cover, "the cover was not presented, so this case proves nothing")
+        XCTAssertTrue(onMain { WebViewController.orientationAuthority(in: window) } === cover,
+                      "the controller presented over the whole window did not decide the orientations")
+        XCTAssertEqual(onMain { WebViewController.orientations(following: window, otherwise: .all) }, .landscape)
+    }
+
+    /// A sheet never decides the orientations, because UIKit ignores the
+    /// orientations of sheet presentations: the root still does.
+    func testASheetDoesNotDecideTheOrientations() {
+        let (window, root, sheet) = presentedOver(OrientationLockedController(allowed: .portrait), style: .pageSheet)
+        defer { onMain { window.isHidden = true } }
+
+        XCTAssertTrue(onMain { root.presentedViewController } === sheet, "the sheet was not presented, so this case proves nothing")
+        XCTAssertTrue(onMain { WebViewController.orientationAuthority(in: window) } === root, "a sheet decided the orientations")
+    }
+
+    /// A shown window with `root`, and a controller allowing sideways only
+    /// presented on it in `style`.
+    private func presentedOver(_ root: UIViewController,
+                               style: UIModalPresentationStyle) -> (UIWindow, UIViewController, UIViewController) {
+        let result = onMain { () -> (UIWindow, UIViewController, UIViewController) in
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+            window.rootViewController = root
+            window.isHidden = false
+            let presented = OrientationLockedController(allowed: .landscape)
+            presented.modalPresentationStyle = style
+            root.present(presented, animated: false)
+            return (window, root, presented)
+        }
+        TestUtils.pump(0.3)
+        return result
+    }
+
+    /// With no application window to follow, only the SDK's own overlay, the page
+    /// keeps what UIKit would allow it.
+    func testWithoutAnApplicationWindowContentKeepsItsOwnOrientations() {
+        let overlay = onMain { () -> OverlayWindow in
+            let overlay = OverlayWindow()
+            overlay.isHidden = false
+            return overlay
+        }
+        defer { onMain { overlay.isHidden = true } }
+
+        XCTAssertNil(onMain { WebViewController.hostWindow(among: [overlay]) }, "the overlay was taken for the application's window")
+        XCTAssertEqual(onMain { WebViewController.orientations(following: nil, otherwise: .allButUpsideDown) }, .allButUpsideDown)
+    }
+
+    /// The window followed is the application's visible one, never a hidden window
+    /// or an overlay of the SDK, whatever order the scene lists them in.
+    func testTheApplicationWindowFollowedIsItsVisibleOne() {
+        let (hidden, overlay, visible) = onMain { () -> (UIWindow, OverlayWindow, UIWindow) in
+            let hidden = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+            let overlay = OverlayWindow()
+            overlay.isHidden = false
+            let visible = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+            visible.isHidden = false
+            return (hidden, overlay, visible)
+        }
+        defer { onMain { overlay.isHidden = true; visible.isHidden = true } }
+
+        XCTAssertTrue(onMain { WebViewController.hostWindow(among: [hidden, overlay, visible]) } === visible,
+                      "a hidden window or the overlay was followed instead of the application's visible window")
+    }
+    #endif
+
     // MARK: - Reading the queue
 
     private func recordedEvents(of instance: CountlyInstance) -> [[String: Any]] {
@@ -1251,6 +1432,26 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
     }
 
 }
+
+#if os(iOS)
+/// An application screen that allows only the orientations it is given, the way
+/// an application locks a screen in code.
+private final class OrientationLockedController: UIViewController {
+    private let allowed: UIInterfaceOrientationMask
+
+    init(allowed: UIInterfaceOrientationMask) {
+        self.allowed = allowed
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { allowed }
+}
+#endif
 
 #if os(iOS) || os(visionOS)
 /// The minimum a `viewWillTransition` needs, since the real one only exists during

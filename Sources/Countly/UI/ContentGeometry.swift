@@ -41,6 +41,11 @@ enum ContentGeometry {
 
     static var safeAreaDescription: String { "none" }
 
+    /// The size turned on its side: a panel has no cutout to account for.
+    static func otherOrientationSize(of size: CGSize) -> CGSize {
+        CGSize(width: size.height, height: size.width)
+    }
+
 #else
 
     /// A top inset at least this large is a hardware cutout rather than an ordinary
@@ -79,9 +84,7 @@ enum ContentGeometry {
     }
 
     static func placementOffset(displayOption: WebViewDisplayOption) -> CGPoint {
-        placementOffset(insets: safeAreaInsets,
-                        displayOption: displayOption,
-                        isLandscapeLeft: interfaceOrientation == .landscapeLeft)
+        placementOffset(insets: safeAreaInsets, displayOption: displayOption)
     }
 
     /// The size a content page is laid out against.
@@ -101,10 +104,10 @@ enum ContentGeometry {
         if displayOption == .safeArea {
             size.height -= insets.bottom
         }
-        // The cutout is on one side or the other depending on which way the device
-        // is held, and the usable width is the same either way, so subtracting the
-        // larger of the two covers both.
-        size.width -= Swift.max(insets.left, insets.right)
+        // Both sides, whatever the display option: a phone held sideways insets
+        // both by the cutout's width, and the side away from the cutout is the
+        // screen's rounded corner, where a close button cannot be tapped.
+        size.width -= insets.left + insets.right
 
         return size
     }
@@ -115,37 +118,54 @@ enum ContentGeometry {
     /// screen: the shifts are additive, so re-applying them walks the page off the
     /// display one rotation at a time.
     static func placementOffset(insets: UIEdgeInsets,
-                                displayOption: WebViewDisplayOption,
-                                isLandscapeLeft: Bool) -> CGPoint {
-        var offset = CGPoint.zero
+                                displayOption: WebViewDisplayOption) -> CGPoint {
+        var offset = CGPoint(x: insets.left, y: 0)
 
         if hasTopNotch(insets) || displayOption == .safeArea {
             offset.y = insets.top
         }
 
-        // In landscape left the cutout sits on the trailing edge, so the content
-        // already starts clear of it and shifting would only push it off the far
-        // side. In portrait both insets are zero and this is a no-op.
-        if !isLandscapeLeft {
-            offset.x = Swift.max(insets.left, insets.right)
-        }
-
         return offset
+    }
+
+    /// The safe area a content or feedback widget page is told of, given its web
+    /// view's own insets and those of the window it is shown in.
+    ///
+    /// Only the top inset the web view lies under, such as a visible status bar,
+    /// and only while `placementOffset` leaves the top of the screen in place. Every
+    /// other inset is one the SDK already left out of the size and the placement.
+    static func pageSafeAreaInsets(viewInsets: UIEdgeInsets,
+                                   windowInsets: UIEdgeInsets,
+                                   displayOption: WebViewDisplayOption) -> UIEdgeInsets {
+        guard placementOffset(insets: windowInsets, displayOption: displayOption).y == 0 else { return .zero }
+        return UIEdgeInsets(top: viewInsets.top, left: 0, bottom: 0, right: 0)
+    }
+
+    /// The size a page is laid out against in the orientation the device is not in,
+    /// from the size and the insets of the one it is in.
+    static func otherOrientationSize(of size: CGSize) -> CGSize {
+        otherOrientationSize(of: size, insets: safeAreaInsets)
+    }
+
+    /// The size a page is laid out against in the orientation the device is not in.
+    ///
+    /// `contentSize` leaves a cutout out once at the top when upright and once on
+    /// each side when held sideways, so turning the size on its side alone would be
+    /// one cutout off. Without a cutout it is the size turned on its side, and in
+    /// safe area mode the system bars carry over turned on their side.
+    static func otherOrientationSize(of size: CGSize, insets: UIEdgeInsets) -> CGSize {
+        var other = CGSize(width: size.height, height: size.width)
+        if size.width > size.height {
+            other.height += max(insets.left, insets.right)
+        } else if hasTopNotch(insets) {
+            other.width -= insets.top
+        }
+        return other
     }
 
     /// Whether the top inset is a hardware cutout rather than a status bar.
     private static func hasTopNotch(_ insets: UIEdgeInsets) -> Bool {
         insets.top >= notchInsetThreshold
-    }
-
-    private static var interfaceOrientation: UIInterfaceOrientation {
-        #if os(iOS)
-        return window?.windowScene?.interfaceOrientation ?? .portrait
-        #else
-        // visionOS has no device orientation, so a window is never rotated away
-        // from the cutout-free case.
-        return .portrait
-        #endif
     }
 
 #endif

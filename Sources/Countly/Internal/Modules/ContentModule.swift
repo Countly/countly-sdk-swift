@@ -830,12 +830,13 @@ final class ContentModule: ModuleBase {
         #if os(iOS) || os(visionOS) || os(macOS)
         let size = windowSize()
         let isLandscape = size.width > size.height
-        let shortSide = isLandscape ? size.height : size.width
-        let longSide = isLandscape ? size.width : size.height
+        let other = ContentGeometry.otherOrientationSize(of: size)
+        let portrait = isLandscape ? other : size
+        let landscape = isLandscape ? size : other
 
         let payload: [String: Any] = [
-            "portrait": ["height": longSide, "width": shortSide],
-            "landscape": ["height": shortSide, "width": longSide],
+            "portrait": ["height": portrait.height, "width": portrait.width],
+            "landscape": ["height": landscape.height, "width": landscape.width],
         ]
 
         // The serialized form rather than the dictionary: this is what goes on the
@@ -843,7 +844,7 @@ final class ContentModule: ModuleBase {
         // in whatever order the hash landed in.
         let json = CountlyJSON.string(from: payload, logger: log) ?? "{}"
 
-        logD("resolutionJSON", "resolution reported to the server, portraitWidth: [\(shortSide.logValue)], portraitHeight: [\(longSide.logValue)], landscapeWidth: [\(longSide.logValue)], landscapeHeight: [\(shortSide.logValue)], isLandscape: [\(isLandscape)]")
+        logD("resolutionJSON", "resolution reported to the server, portraitWidth: [\(portrait.width.logValue)], portraitHeight: [\(portrait.height.logValue)], landscapeWidth: [\(landscape.width.logValue)], landscapeHeight: [\(landscape.height.logValue)], isLandscape: [\(isLandscape)]")
         logD("resolutionJSON", "resolution payload detail, resolution: [\(json)]")
         return json
         #else

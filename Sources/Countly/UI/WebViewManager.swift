@@ -385,6 +385,8 @@ final class WebViewManager: NSObject {
         // The overlay is a window of its own, so the presentation style only
         // matters where a controller can be presented modally at all.
         controller.modalPresentationStyle = .overFullScreen
+
+        controller.isImmersive = core.config.content.webViewDisplayOption == .immersive
         #endif
         controller.sizeChangeHandler = { [weak self] settled in
             self?.handleInterfaceSizeChange(reportToPage: settled)
@@ -472,7 +474,13 @@ final class WebViewManager: NSObject {
         surfaceAtPlacement = surface
         core.logger.d(Self.module, "present", "the presentation frames were computed, webViewFrame: [\(targetFrame.logValue)], surface: [\(surface.logValue)], backgroundFrame: [\(background.bounds.logValue)]")
 
+        #if os(macOS)
         let web = WKWebView(frame: targetFrame, configuration: configuration)
+        #else
+        let contentWebView = ContentWebView(frame: targetFrame, configuration: configuration)
+        contentWebView.displayOption = core.config.content.webViewDisplayOption
+        let web: WKWebView = contentWebView
+        #endif
         web.navigationDelegate = self
         #if os(macOS)
         // `WKWebView.scrollView` is iOS only, and an NSView is transparent unless
@@ -2242,6 +2250,61 @@ final class WebViewController: UIViewController {
     /// frame worked out mid-transition from insets that had not yet changed is
     /// corrected there, and the page is told about its new room only then.
     var sizeChangeHandler: ((_ settled: Bool) -> Void)?
+
+    /// Whether the content is shown in the immersive display option, which hides
+    /// the status bar and lets the home indicator fade out while the overlay is up.
+    ///
+    /// The overlay is the topmost full screen window, so this controller, not the
+    /// application's, decides both for as long as it is shown.
+    var isImmersive = false
+
+    #if os(iOS)
+    /// Hidden in the immersive display option, which places the page under where
+    /// the status bar would be drawn.
+    override var prefersStatusBarHidden: Bool { isImmersive }
+
+    /// Faded out in the immersive display option, which places the page over
+    /// where the home indicator is drawn.
+    override var prefersHomeIndicatorAutoHidden: Bool { isImmersive }
+
+    /// The orientations the application's own screen allows.
+    ///
+    /// The overlay is the topmost full screen window, so UIKit turns the whole
+    /// scene by this answer while the page is up. Answering for the application
+    /// keeps a screen it locks to some orientations in code, such as sideways
+    /// only, from turning under the page when the device turns.
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        let windows = viewIfLoaded?.window?.windowScene?.windows ?? ScreenReader.keyWindow.map { [$0] } ?? []
+        return Self.orientations(following: Self.hostWindow(among: windows),
+                                 otherwise: super.supportedInterfaceOrientations)
+    }
+
+    /// The orientations the deciding controller of `host` allows, or `fallback`
+    /// when there is no application window to follow.
+    static func orientations(following host: UIWindow?,
+                             otherwise fallback: UIInterfaceOrientationMask) -> UIInterfaceOrientationMask {
+        orientationAuthority(in: host)?.supportedInterfaceOrientations ?? fallback
+    }
+
+    /// The controller UIKit asks about orientations in `window`: its root, or the
+    /// topmost controller presented over the whole window. A sheet does not count,
+    /// because UIKit ignores the orientations of sheet presentations.
+    static func orientationAuthority(in window: UIWindow?) -> UIViewController? {
+        guard var controller = window?.rootViewController else { return nil }
+        while let presented = controller.presentedViewController, !presented.isBeingDismissed,
+              presented.modalPresentationStyle == .fullScreen || presented.modalPresentationStyle == .overFullScreen {
+            controller = presented
+        }
+        return controller
+    }
+
+    /// The application's window among the windows of the overlay's scene: the key
+    /// one, otherwise the first visible one, never an overlay of the SDK.
+    static func hostWindow(among windows: [UIWindow]) -> UIWindow? {
+        let candidates = windows.filter { !($0 is OverlayWindow) && !$0.isHidden }
+        return candidates.first { $0.isKeyWindow } ?? candidates.first
+    }
+    #endif
 
     var contentView: UIView? {
         didSet {

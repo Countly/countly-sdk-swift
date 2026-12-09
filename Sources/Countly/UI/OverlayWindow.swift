@@ -8,6 +8,7 @@
 
 #if os(iOS) || os(visionOS)
 import UIKit
+import WebKit
 
 /// The window SDK-rendered content is presented in.
 ///
@@ -72,6 +73,32 @@ final class PassThroughBackgroundView: UIView {
             }
         }
         return nil
+    }
+}
+
+/// The web view a content or feedback widget page is shown in, telling the page
+/// only of the safe area the SDK does not already leave out.
+///
+/// The size reported to the server already leaves the cutout out, and in the safe
+/// area display option the system bars too, and the page is placed clear of them.
+/// A page reading env(safe-area-inset-*) would leave them out a second time, by
+/// insets that depend on where the web view was when the page read them. A status
+/// bar the SDK does not move the page below stays reported, so the page keeps its
+/// content clear of it. See `ContentGeometry.pageSafeAreaInsets`. visionOS has no
+/// status bar, so there the page is told of no safe area at all.
+final class ContentWebView: WKWebView {
+
+    /// The display option the page is placed under.
+    var displayOption: WebViewDisplayOption = .immersive
+
+    override var safeAreaInsets: UIEdgeInsets {
+        #if os(iOS)
+        return ContentGeometry.pageSafeAreaInsets(viewInsets: super.safeAreaInsets,
+                                                  windowInsets: window?.safeAreaInsets ?? .zero,
+                                                  displayOption: displayOption)
+        #else
+        return .zero
+        #endif
     }
 }
 
