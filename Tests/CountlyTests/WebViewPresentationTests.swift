@@ -1079,6 +1079,96 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
         XCTAssertNotNil(controller)
         XCTAssertEqual(onMain { controller?.prefersHomeIndicatorAutoHidden }, false)
     }
+
+    /// The overlay is the topmost full screen window, so UIKit turns the scene by
+    /// its controller: over an application locked sideways in code, the page
+    /// allows sideways only, and the application stays the way it is held.
+    func testContentAllowsOnlyTheOrientationsTheApplicationsScreenAllows() {
+        let (overlay, application) = onMain { () -> (OverlayWindow, UIWindow) in
+            let application = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+            application.rootViewController = OrientationLockedController(allowed: .landscape)
+            application.isHidden = false
+            let overlay = OverlayWindow()
+            overlay.isHidden = false
+            return (overlay, application)
+        }
+        defer { onMain { overlay.isHidden = true; application.isHidden = true } }
+
+        let allowed = onMain {
+            WebViewController.orientations(following: WebViewController.hostWindow(among: [overlay, application]), otherwise: .all)
+        }
+        XCTAssertEqual(allowed, .landscape, "the page allowed orientations the application's screen does not, so the scene could turn under it")
+    }
+
+    /// A controller presented over the whole window decides the orientations in
+    /// place of the root, as it does for UIKit.
+    func testAControllerPresentedOverTheWholeWindowDecidesTheOrientations() {
+        let (window, root, cover) = presentedOver(OrientationLockedController(allowed: .portrait), style: .fullScreen)
+        defer { onMain { window.isHidden = true } }
+
+        XCTAssertTrue(onMain { root.presentedViewController } === cover, "the cover was not presented, so this case proves nothing")
+        XCTAssertTrue(onMain { WebViewController.orientationAuthority(in: window) } === cover,
+                      "the controller presented over the whole window did not decide the orientations")
+        XCTAssertEqual(onMain { WebViewController.orientations(following: window, otherwise: .all) }, .landscape)
+    }
+
+    /// A sheet never decides the orientations, because UIKit ignores the
+    /// orientations of sheet presentations: the root still does.
+    func testASheetDoesNotDecideTheOrientations() {
+        let (window, root, sheet) = presentedOver(OrientationLockedController(allowed: .portrait), style: .pageSheet)
+        defer { onMain { window.isHidden = true } }
+
+        XCTAssertTrue(onMain { root.presentedViewController } === sheet, "the sheet was not presented, so this case proves nothing")
+        XCTAssertTrue(onMain { WebViewController.orientationAuthority(in: window) } === root, "a sheet decided the orientations")
+    }
+
+    /// A shown window with `root`, and a controller allowing sideways only
+    /// presented on it in `style`.
+    private func presentedOver(_ root: UIViewController,
+                               style: UIModalPresentationStyle) -> (UIWindow, UIViewController, UIViewController) {
+        let result = onMain { () -> (UIWindow, UIViewController, UIViewController) in
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+            window.rootViewController = root
+            window.isHidden = false
+            let presented = OrientationLockedController(allowed: .landscape)
+            presented.modalPresentationStyle = style
+            root.present(presented, animated: false)
+            return (window, root, presented)
+        }
+        TestUtils.pump(0.3)
+        return result
+    }
+
+    /// With no application window to follow, only the SDK's own overlay, the page
+    /// keeps what UIKit would allow it.
+    func testWithoutAnApplicationWindowContentKeepsItsOwnOrientations() {
+        let overlay = onMain { () -> OverlayWindow in
+            let overlay = OverlayWindow()
+            overlay.isHidden = false
+            return overlay
+        }
+        defer { onMain { overlay.isHidden = true } }
+
+        XCTAssertNil(onMain { WebViewController.hostWindow(among: [overlay]) }, "the overlay was taken for the application's window")
+        XCTAssertEqual(onMain { WebViewController.orientations(following: nil, otherwise: .allButUpsideDown) }, .allButUpsideDown)
+    }
+
+    /// The window followed is the application's visible one, never a hidden window
+    /// or an overlay of the SDK, whatever order the scene lists them in.
+    func testTheApplicationWindowFollowedIsItsVisibleOne() {
+        let (hidden, overlay, visible) = onMain { () -> (UIWindow, OverlayWindow, UIWindow) in
+            let hidden = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+            let overlay = OverlayWindow()
+            overlay.isHidden = false
+            let visible = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+            visible.isHidden = false
+            return (hidden, overlay, visible)
+        }
+        defer { onMain { overlay.isHidden = true; visible.isHidden = true } }
+
+        XCTAssertTrue(onMain { WebViewController.hostWindow(among: [hidden, overlay, visible]) } === visible,
+                      "a hidden window or the overlay was followed instead of the application's visible window")
+    }
     #endif
 
     // MARK: - Reading the queue
@@ -1342,6 +1432,26 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
     }
 
 }
+
+#if os(iOS)
+/// An application screen that allows only the orientations it is given, the way
+/// an application locks a screen in code.
+private final class OrientationLockedController: UIViewController {
+    private let allowed: UIInterfaceOrientationMask
+
+    init(allowed: UIInterfaceOrientationMask) {
+        self.allowed = allowed
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { allowed }
+}
+#endif
 
 #if os(iOS) || os(visionOS)
 /// The minimum a `viewWillTransition` needs, since the real one only exists during
