@@ -183,6 +183,17 @@ final class WebViewManager: NSObject {
     /// The last surface size the page was told about, so it is not told twice.
     private var lastReportedSurface: CGSize?
 
+    /// The surface report a content page's load would send, held until the page
+    /// has reported itself shown or `surfaceReportGrace` has passed.
+    private var heldSurfaceReport: DispatchWorkItem?
+
+    /// Whether the page has reported `[CLY]_content_shown`.
+    private var contentReportedShown = false
+
+    /// How long a content page's first surface report waits for the page's shown
+    /// report. Settable so a test does not wait that long.
+    static var surfaceReportGrace: TimeInterval = 1.0
+
     #if os(macOS)
     /// Observers for the host window moving or resizing.
     ///
@@ -647,6 +658,8 @@ final class WebViewManager: NSObject {
             // the thread that scheduled it, and `close()` accepts calls from any.
             self.cancelStallTimer()
             self.cancelContentShownDeadline()
+            self.heldSurfaceReport?.cancel()
+            self.heldSurfaceReport = nil
             self.pendingReload?.cancel()
             self.pendingReload = nil
             self.pendingRotationReveal?.cancel()
@@ -1242,6 +1255,8 @@ final class WebViewManager: NSObject {
                 core.logger.d(Self.module, "recordEvents", "the page reported that the content is shown, cancelling the content shown deadline")
                 cancelStallTimer()
                 cancelContentShownDeadline()
+                contentReportedShown = true
+                releaseHeldSurfaceReport()
                 reportAppearance()
             }
 
@@ -1914,7 +1929,7 @@ extension WebViewManager: WKNavigationDelegate {
         // Order matters: the bridge has to be listening before the page is asked
         // anything, or its answer arrives with nothing to catch it.
         installWidgetBridge()
-        reportSurfaceToPage()
+        reportSurfaceAfterShownReport()
 
         // A feedback widget renders itself as soon as it loads and never reports a
         // shown event, so loading is the only signal it has appeared.
@@ -2167,6 +2182,40 @@ extension WebViewManager: WKNavigationDelegate {
             guard let error else { return }
             self?.core.logger.w(Self.module, "installWidgetBridge", "the page's replies cannot be forwarded, so a size it asks for will not be seen, error: [\(error.localizedDescription)]")
         }
+    }
+
+    /// Reports the surface to a page that just loaded, holding the report for
+    /// content until the page has reported itself shown.
+    ///
+    /// A content page reports itself shown while it loads, by navigating, and that
+    /// navigation only starts once the load has finished. The page answers a
+    /// surface report by navigating too, and a navigation replaces one that has not
+    /// started yet, so a report sent at once loses the shown report: the event is
+    /// never recorded and the page is closed at the deadline while it is on screen.
+    /// A page that never reports itself shown, such as a preview, gets the report
+    /// once the grace period is over.
+    private func reportSurfaceAfterShownReport() {
+        guard !isFeedbackWidget, !contentReportedShown else {
+            reportSurfaceToPage()
+            return
+        }
+        heldSurfaceReport?.cancel()
+        let report = DispatchWorkItem { [weak self] in
+            guard let self, !self.isClosed else { return }
+            self.heldSurfaceReport = nil
+            self.reportSurfaceToPage()
+        }
+        heldSurfaceReport = report
+        core.logger.d(Self.module, "reportSurfaceAfterShownReport", "the surface report waits for the page's shown report, graceSeconds: [\(Self.surfaceReportGrace.logSeconds)]")
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.surfaceReportGrace, execute: report)
+    }
+
+    /// Sends a held surface report now, once the page's shown report has arrived.
+    private func releaseHeldSurfaceReport() {
+        guard let report = heldSurfaceReport else { return }
+        report.cancel()
+        heldSurfaceReport = nil
+        reportSurfaceToPage()
     }
 
     private func reportSurfaceToPage() {

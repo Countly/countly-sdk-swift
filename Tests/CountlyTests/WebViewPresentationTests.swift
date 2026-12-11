@@ -70,6 +70,7 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
     private func present(_ countly: CountlyInstance,
                          url: String = "https://example.com/feedback/survey",
                          frame: CGRect? = nil,
+                         html: String = "<html><body>ok</body></html>",
                          appear: (() -> Void)? = nil,
                          dismiss: (() -> Void)? = nil) -> WebViewManager {
         let manager = WebViewManager(core: core(of: countly))
@@ -79,8 +80,7 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
             manager.present(url: URL(string: url), frame: frame, appear: appear, dismiss: dismiss)
             // Loaded from a string rather than the network: the page only has to
             // exist for the navigation delegate to become reachable.
-            self.page(of: manager)?.loadHTMLString("<html><body>ok</body></html>",
-                                                   baseURL: URL(string: "https://example.com/"))
+            self.page(of: manager)?.loadHTMLString(html, baseURL: URL(string: "https://example.com/"))
         }
         return manager
     }
@@ -926,6 +926,32 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
 
         TestUtils.pump(1.0)
         XCTAssertTrue(dismissed, "the absolute deadline did not close the page")
+    }
+
+    /// A content page reports itself shown while it is still loading, and answers the
+    /// size the SDK reports with a `resize_me`, both by navigating. The SDK must not
+    /// report the size before the shown report has gone through: a second navigation
+    /// replaces one that is still pending, the shown report is lost, and the page is
+    /// closed at the deadline although it is on screen.
+    func testAShownReportSentWhileLoadingIsNotLostToTheSizeReport() {
+        let countly = startInstance()
+        WebViewManager.contentShownDeadline = 2.5
+        let page = """
+        <html><body>ok<script>
+        var shown = [{ key: '[CLY]_content_shown', segmentation: { content_id: 'c1', journey_id: 'j1', journey_definition_id: 'd1' } }];
+        window.location.href = 'https://countly_action_event?cly_x_action_event=1&action=event&event=' + encodeURIComponent(JSON.stringify(shown));
+        window.addEventListener('message', function (e) {
+          if (!e.data || e.data.type !== 'resize') { return; }
+          var box = { x: 0, y: 0, w: e.data.width, h: e.data.height };
+          window.location.href = 'https://countly_action_event?cly_x_action_event=1&action=resize_me&resize_me=' + encodeURIComponent(JSON.stringify({ p: box, l: box }));
+        });
+        </script></body></html>
+        """
+        var dismissed = false
+        present(countly, url: "https://example.com/o/sdk/content", html: page, dismiss: { dismissed = true })
+
+        TestUtils.pump(4.0)
+        XCTAssertFalse(dismissed, "the page's shown report was lost and the page was closed at the deadline")
     }
 
     /// A feedback widget renders as soon as it loads and never sends a shown event,
