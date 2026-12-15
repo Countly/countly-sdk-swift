@@ -653,6 +653,38 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
         }
     }
 
+    /// The page sends how long a message was on screen, or how long a survey took,
+    /// as "dur" in seconds, and the event keeps it. An event without one, or with a
+    /// negative one, is recorded without a duration.
+    func testAContentEventKeepsTheDurationThePageSent() {
+        let countly = startInstance { $0.eventSendThreshold = 1 }
+
+        let manager = present(countly)
+        waitForLoad(manager)
+
+        let events = """
+        [{"key":"[CLY]_content_interacted","dur":12,"segmentation":{"dismissed":1}},\
+        {"key":"[CLY]_survey","dur":7.5,"sg":{"answered":1}},\
+        {"key":"no_duration","segmentation":{"a":1}},\
+        {"key":"negative_duration","dur":-3,"sg":{"b":1}}]
+        """.replacingOccurrences(of: "\\\n", with: "")
+        navigate(manager, to: "https://countly_action_event?action=event&event=\(events)")
+
+        let keys = ["[CLY]_content_interacted", "[CLY]_survey", "no_duration", "negative_duration"]
+        TestUtils.waitUntil("the four events reach the queue", timeout: TestUtils.webKitTimeout) {
+            let recorded = self.recordedEvents(of: countly).compactMap { $0["key"] as? String }
+            return keys.allSatisfy(recorded.contains)
+        }
+
+        let duration = { (key: String) -> Double in
+            TestUtils.double(self.recordedEvents(of: countly).first { $0["key"] as? String == key }?["dur"]) ?? 0
+        }
+        XCTAssertEqual(duration("[CLY]_content_interacted"), 12)
+        XCTAssertEqual(duration("[CLY]_survey"), 7.5)
+        XCTAssertEqual(duration("no_duration"), 0)
+        XCTAssertEqual(duration("negative_duration"), 0)
+    }
+
     /// A content event with no segmentation is dropped: the segmentation is what
     /// identifies which content and which element the event belongs to, so without
     /// it the event cannot be attributed to anything.
