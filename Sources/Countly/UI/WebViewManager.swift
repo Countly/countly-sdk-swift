@@ -1223,6 +1223,15 @@ final class WebViewManager: NSObject {
         }
     }
 
+    /// The duration a content event carries, in seconds: its "dur" value when that
+    /// is a finite, non-negative number, otherwise 0.
+    private static func duration(of event: [String: Any]) -> TimeInterval {
+        guard let seconds = (event["dur"] as? NSNumber)?.doubleValue, seconds.isFinite, seconds >= 0 else {
+            return 0
+        }
+        return seconds
+    }
+
     /// Records the events a content page reports.
     private func recordEvents(fromJSON json: String) {
         guard let events = CountlyJSON.object(from: Data(json.utf8), logger: core.logger) as? [[String: Any]] else {
@@ -1261,7 +1270,7 @@ final class WebViewManager: NSObject {
             }
 
             core.logger.d(Self.module, "recordEvents", "recording a content event, key: [\(key)], segmentationKeys: [\(segmentation.keys.sorted())]")
-            core.modules.events.recordEvent(key, segmentation: core.modules.content.withGlobalSegmentation(segmentation))
+            core.modules.events.recordEvent(key, segmentation: core.modules.content.withGlobalSegmentation(segmentation), duration: Self.duration(of: event))
         }
 
         if skipped > 0 {
