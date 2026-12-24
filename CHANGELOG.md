@@ -1,33 +1,19 @@
 ## XX.XX.XX
 
-* ! Minor breaking change ! The journey trigger events and views of the SDK behavior settings now ask for content directly, the same way as content triggers:
-  * The "refresh content zone" setting no longer blocks them, and they no longer stop the content zone or enter it.
-  * The same trigger asks again only after 10 seconds, and the end of a listed view counts like its start.
-  * The SDK ignores them when the server sends content triggers.
-* ! Minor breaking change ! The "enter content zone" setting of the SDK behavior settings now only decides whether the SDK enters the content zone at start:
-  * The settings stored at start decide; on a first start the first settings answer decides, and the end of temporary device ID mode counts as the start.
-  * A later change of the setting takes effect at the next start, and turning it off no longer stops a content zone that the application entered.
+* Added content triggers. While the content zone is entered, an event, view, session, user property, recorded exception or consent change that starts a journey or campaign with content now requests that content immediately. Turn them off with "disableAutoContentTriggers".
+* Added the "countly_dsym_uploader.sh" script for uploading dSYM files to the server from a build phase or CI, so crash reports can be symbolicated.
+* Added the "enableRequestCompression" config property for sending requests gzip-compressed to servers that support it.
+* Improved journey triggers set in SDK behavior settings. Their events and views now request content immediately, the same way as content triggers.
 
-* Added content triggers. When the application records something that starts a journey or a campaign with content, the SDK sends the queued requests and asks for that content right away, instead of waiting for the content zone timer:
-  * The triggers are events, the start or the end of a view, a new session, a user property, a recorded exception and a consent change.
-  * The server lists them in its SDK behavior settings answer, and they apply while the content zone is entered.
-  * Set "disableAutoContentTriggers" on the content config to turn them off.
-* Added the "countly_dsym_uploader.sh" script, which uploads dSYM files to the server so crash reports can be symbolicated:
-  * Called from a Run Script build phase through the Swift Package Manager checkout, or given a dSYM or a folder of them, such as an archive's "dSYMs" folder, on CI
-  * Uploads each dSYM under the platform it was built for, read from the dSYM itself
-  * Never fails the build unless "COUNTLY_DSYM_STRICT" is set to 1, and does not upload a dSYM it could not read in full
-* Added the "enableRequestCompression" config property. Request bodies between 1 KB and 1 MB are then sent gzip-compressed, once the server's SDK behavior settings answer says it reads them.
-
-* Mitigated an issue where a journey trigger event or view whose key or name is longer than the key length limit never matched, because the SDK compared it after cutting it to the limit.
-* Mitigated an issue where the SDK had no privacy manifest, so App Store Connect refused an app that did not itself declare the SDK's use of user defaults, disk space and system boot time. The new manifest also declares the crash, performance, device ID and diagnostic data the SDK collects.
-* Fixed the stack trace of an error recorded with "recordError" or "recordException" without one. It now starts at the call that recorded the error instead of inside the SDK, so the crash location is the application's code. Such errors can be grouped anew after the update.
-* Mitigated an issue where, on an iPhone held sideways, content reached the rounded corner away from the camera cutout, so a close button there could not be tapped. Content now keeps clear of the safe area on both sides, and the screen size sent with the content request matches.
-* Mitigated an issue where content was closed a minute after it appeared, and its shown event was not recorded, because the size the SDK reported to the page right after it loaded replaced the page's own report that it was shown.
-* Mitigated an issue where, in the immersive display mode, the status bar could cover a close button at the top of content on devices without a camera cutout, and the home indicator was drawn over its bottom. The home indicator now fades out, and the status bar hides where view controllers set it.
-* Mitigated an issue where, on devices with a camera cutout or a home indicator, content could be drawn higher or lower than designed, because the content page also kept clear of screen edges the SDK had already left out. It still keeps clear of a status bar the app leaves visible.
-* Mitigated an issue where, on an iPhone with a camera cutout, the screen size sent with the content request for the orientation the device was not in was one cutout too wide or too short, so content placed for that orientation, such as after turning the device, could be laid out for the wrong size.
-* Mitigated an issue where, in an app that locks a screen sideways in code, content and feedback widgets turned upright with the device and were cut off. They now allow only the orientations the app's own screen allows.
-* Mitigated an issue where events sent by content were recorded without their duration, which left the average visible time of in-app messages and the average completion time of surveys empty.
+* Mitigated an issue where the "enter content zone" SDK behavior setting could exit a content zone the app entered. The setting now applies only when the SDK starts.
+* Mitigated an issue where App Store Connect could refuse an app because the SDK had no privacy manifest.
+* Mitigated an issue where the stack trace of an error recorded without one started inside the SDK. Such errors can be grouped anew after the update.
+* Mitigated an issue where, on an iPhone held sideways, a close button at the edge of content could not be tapped.
+* Mitigated an issue where content was closed a minute after it appeared, and its shown event was not recorded.
+* Mitigated an issue where, in the immersive display mode, the status bar or the home indicator could cover a part of the content.
+* Mitigated an issue where content was placed or sized wrong on devices with a camera cutout or a home indicator.
+* Mitigated an issue where content and feedback widgets turned with the device and were cut off in an app that locks its orientation.
+* Mitigated an issue where events sent by content had no duration, so the average visible time of in-app messages and the average completion time of surveys were empty.
 
 ## 26.8.0
 
