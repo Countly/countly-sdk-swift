@@ -367,6 +367,8 @@ final class DeviceIDModule: ModuleBase {
         logI("changeDeviceID", "the device ID change starts a new user, views are stopped, pending data is sent under the previous device ID, the session is restarted, consents are removed, timed events and the content zone are cleared, previousType: [\(previousType)], entersTemporaryMode: [\(entersTemporaryMode)]")
 
         let modules = core.modules!
+        // The content zone waits for the decision, so an undecided user has none to leave.
+        let isContentZoneWaiting = modules.consent.isUndecided
 
         // Under the leaving user's device ID.
         modules.views.stopAllViewsForIdentityChange()
@@ -385,7 +387,7 @@ final class DeviceIDModule: ModuleBase {
         apply(newID)
 
         // For the new user.
-        modules.content.exitContentZone()
+        if !isContentZoneWaiting { modules.content.exitContentZone() }
         modules.events.clearAllTimedEvents()
         modules.remoteConfig.clearCachedRemoteConfig()
         modules.sessions.beginSessionAfterIdentityChange(wasAutomatic: endedSession)

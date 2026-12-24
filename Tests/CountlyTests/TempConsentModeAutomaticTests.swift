@@ -37,6 +37,23 @@ final class TempConsentModeAutomaticTests: TempConsentModeTestCase {
         settle()
         XCTAssertEqual(logger.enterCount, 1, "not again with the yes of the next user")
     }
+
+    /// On a first start the content zone waits for the first settings too, and is entered
+    /// with the yes of the next user when the user changes before the decision.
+    func testTheContentZoneOfTheFirstSettingsIsEnteredForTheNextUser() {
+        server.answerSettings(ServerConfigBuilder().enterContentZone(true))
+        let logger = ZoneLogger()
+        let config = undecidedConfig()
+        config.internalLogLevel = .debug
+        config.loggerDelegate = logger
+        let countly = start(config)
+        countly.deviceID.changeWithoutMerge("next_user")
+        settle()
+        XCTAssertEqual(logger.enterCount, 0, "not before the decision")
+
+        countly.consent.giveAllConsents()
+        waitUntil("the zone to be entered") { logger.enterCount == 1 }
+    }
     #endif
 
     #if os(iOS) || os(tvOS) || os(visionOS)
