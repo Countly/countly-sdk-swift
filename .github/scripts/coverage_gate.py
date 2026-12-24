@@ -17,9 +17,9 @@ import json
 import sys
 from pathlib import Path
 
-# Coverage moves by a few hundredths when lines elsewhere are added or removed, so a smaller
-# drop than this is not counted as lowering it.
-TOLERANCE = 0.05
+# The same code measured between 86.12% and 86.53% in seven runs, so a smaller drop than this
+# says nothing about the pull request.
+TOLERANCE = 0.5
 
 
 def find_summary(directory, platform):
