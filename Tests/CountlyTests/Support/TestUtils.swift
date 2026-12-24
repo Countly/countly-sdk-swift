@@ -44,6 +44,9 @@ enum TestUtils {
     /// Returns as soon as it holds, so a satisfied wait costs no wall clock while a
     /// loaded CI runner still gets the time it needs. Always prefer this over a
     /// fixed sleep: a sleep either wastes time or expires before the work landed.
+    ///
+    /// The condition is asked once per round, since it may hold only for a moment,
+    /// such as an empty queue between two requests.
     @discardableResult
     static func waitUntil(_ description: String,
                           timeout: TimeInterval = TestUtils.asyncTimeout,
@@ -51,14 +54,14 @@ enum TestUtils {
                           line: UInt = #line,
                           _ condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
-        while !condition() && Date() < deadline {
+        while !condition() {
+            guard Date() < deadline else {
+                XCTFail("timed out waiting for: \(description)", file: file, line: line)
+                return false
+            }
             RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.01))
         }
-        let held = condition()
-        if !held {
-            XCTFail("timed out waiting for: \(description)", file: file, line: line)
-        }
-        return held
+        return true
     }
 
     /// Pumps the run loop for `seconds` without asserting anything, for the few
