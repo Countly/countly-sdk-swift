@@ -391,22 +391,33 @@ final class CrashModule: ModuleBase {
 
         if isAutoDetected {
             core.network.storeCrashReport(payload?.urlEscaped)
-        } else {
-            core.recordingLock.lock()
-            defer { core.recordingLock.unlock() }
-            guard refusalCount == core.modules.consent.refusalCount else {
-                logD("handle", "crash report is dropped, the consent was removed or the user changed while it was built, crashName: [\(name)]")
-                return
-            }
-            core.network.sendCrashReport(payload?.urlEscaped)
-            // The process usually ends right after an unhandled error.
-            if isFatal {
-                core.requestQueueStore.saveSync()
-            }
-            core.modules.content.contentTriggerRecorded(.init(key: ContentTriggerKey.crash))
+        } else if !queueReport(payload, name: name, isFatal: isFatal, refusalCount: refusalCount) {
+            return
         }
 
         finishProcessing(isAutoDetected: isAutoDetected)
+    }
+
+    /// Queues a finished report, unless the consent was removed or the user changed
+    /// since the call that recorded it began.
+    ///
+    /// - Returns: `false` when the report is dropped.
+    private func queueReport(_ payload: String?, name: String, isFatal: Bool, refusalCount: Int) -> Bool {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
+
+        guard refusalCount == core.modules.consent.refusalCount else {
+            logD("handle", "crash report is dropped, the consent was removed or the user changed while it was built, crashName: [\(name)]")
+            return false
+        }
+
+        core.network.sendCrashReport(payload?.urlEscaped)
+        // The process usually ends right after an unhandled error.
+        if isFatal {
+            core.requestQueueStore.saveSync()
+        }
+        core.modules.content.contentTriggerRecorded(.init(key: ContentTriggerKey.crash))
+        return true
     }
 
     /// Clears the breadcrumbs of a processed crash. An automatically detected
