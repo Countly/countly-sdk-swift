@@ -954,6 +954,7 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
                               dismiss: { openFor = Date().timeIntervalSince(presentedAt) })
         onMain { manager.handleScriptMessage(name: "resourceVerifyResult", body: ["results": []]) }
         XCTAssertEqual(onMain { self.page(of: manager)?.isHidden }, false, "the verified page should be on screen")
+        XCTAssertNil(onMain { manager.stallTimer }, "the revealed page would still be reloaded")
 
         // Past the stall timeout, several times over: the page must stay visible until the deadline.
         var wasHidden = false
