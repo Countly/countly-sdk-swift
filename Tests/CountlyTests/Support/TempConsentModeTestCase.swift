@@ -31,10 +31,15 @@ class TempConsentModeTestCase: CountlyBaseTestCase {
         // the first start of a process would take the state from the test host
         AppState.startObserving()
         AppState.setActive(true)
+        instances = []
+        prepareRun()
+    }
+
+    /// Gives the next run a name and a server of its own.
+    private func prepareRun() {
+        instanceName = uniqueInstanceName()
         server = MockCountlyServer()
         server.install()
-        instanceName = uniqueInstanceName()
-        instances = []
     }
 
     // MARK: - Starting
@@ -43,6 +48,7 @@ class TempConsentModeTestCase: CountlyBaseTestCase {
     /// and without a consent requirement.
     func plainConfig() -> CountlyConfig {
         let config = baseConfig(instanceName: instanceName)
+        config.host = server.url
         config.manualSessionHandling = false
         return config
     }
@@ -66,10 +72,7 @@ class TempConsentModeTestCase: CountlyBaseTestCase {
     func endRun(_ countly: CountlyInstance) {
         countly.halt(clearStorage: true)
         settle()
-        instanceName = uniqueInstanceName()
-        server.answerSettings(ServerConfigBuilder())
-        server.isReachable = true
-        server.forgetReceived()
+        prepareRun()
     }
 
     /// Stores what an app without the option records in a run while the server can

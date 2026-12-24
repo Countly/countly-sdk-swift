@@ -150,6 +150,7 @@ final class TempConsentModeTests: TempConsentModeTestCase {
 
         countly.deviceID.changeWithoutMerge("next_user")
         XCTAssertFalse(hasCrashHandler, "the next user has not decided")
+        waitUntil("the session end of the previous user to be sent") { storedKinds(countly) == [] }
         reportAutoDetectedCrash(on: countly)
         XCTAssertEqual(storedKinds(countly), [])
 
@@ -201,6 +202,7 @@ final class TempConsentModeTests: TempConsentModeTestCase {
     func testUndecidedIsOnlyTheInstanceThatHasTheOption() {
         let undecided = start(undecidedConfig())
         let otherConfig = baseConfig(instanceName: "other-" + uniqueInstanceName())
+        otherConfig.host = server.url
         otherConfig.deviceID = "other"
         let other = start(otherConfig)
         undecided.crashes.recordError("waits")

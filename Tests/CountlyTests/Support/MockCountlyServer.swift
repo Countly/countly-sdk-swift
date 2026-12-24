@@ -47,6 +47,10 @@ final class MockCountlyServer {
         let release: DispatchSemaphore
     }
 
+    /// The address of this server alone, so that a request which an earlier run sent late
+    /// does not count as one of the current run.
+    let url = "https://\(UUID().uuidString.lowercased()).invalid"
+
     private let lock = NSLock()
     private var requests: [ReceivedRequest] = []
     private var heldAnswers: [HeldAnswer] = []
@@ -88,7 +92,7 @@ final class MockCountlyServer {
 
     private func reply(to captured: MockURLProtocol.Captured) -> (status: Int, body: Data)? {
         guard !captured.path.hasSuffix("/settle") else { return (200, Data("{}".utf8)) }
-        guard isReachable else { return nil }
+        guard isReachable, captured.url.absoluteString.hasPrefix(url) else { return nil }
 
         let request = ReceivedRequest(path: captured.path, parameters: TestUtils.parseQuery(captured.query))
         locked { requests.append(request) }

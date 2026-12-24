@@ -48,7 +48,7 @@ final class TempConsentModeRequirementTests: TempConsentModeTestCase {
         countly.crashes.recordError("after")
         timerFires(countly)
         core(of: countly).modules.connectionTest.runBatteryAndReport(
-            serverConfigLatencyMs: 1, armedFor: nil, mergesAtArming: 0, serverURL: Self.host)
+            serverConfigLatencyMs: 1, armedFor: nil, mergesAtArming: 0, serverURL: server.url)
         settle()
         XCTAssertEqual(server.received.map(\.kind), [])
         XCTAssertEqual(storedKinds(countly), [])
