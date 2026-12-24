@@ -938,6 +938,9 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
     /// A page that loads and is revealed but never reports itself shown is not
     /// reloaded behind the user's back: the stall timer ends with the reveal and
     /// only the absolute deadline is left, which closes rather than flashes.
+    ///
+    /// How long the page stayed is measured, not waited out: starting WebKit alone
+    /// can take a slow runner longer than the whole deadline.
     func testARevealedPageIsNotReloadedButClosedAtTheAbsoluteDeadline() {
         let countly = startInstance {
             $0.content.enableContentReloadOnStall = true
@@ -945,19 +948,22 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
         }
         WebViewManager.contentShownDeadline = 1.5
 
-        var dismissed = false
-        let manager = present(countly, url: "https://example.com/o/sdk/content", dismiss: { dismissed = true })
+        let presentedAt = Date()
+        var openFor: TimeInterval?
+        let manager = present(countly, url: "https://example.com/o/sdk/content",
+                              dismiss: { openFor = Date().timeIntervalSince(presentedAt) })
         onMain { manager.handleScriptMessage(name: "resourceVerifyResult", body: ["results": []]) }
-        TestUtils.pump(0.2)
         XCTAssertEqual(onMain { self.page(of: manager)?.isHidden }, false, "the verified page should be on screen")
 
-        // Past the stall timeout, twice over: the page must still be there and visible.
-        TestUtils.pump(0.7)
-        XCTAssertFalse(dismissed, "the revealed page was taken down by the stall timer")
-        XCTAssertEqual(onMain { self.page(of: manager)?.isHidden }, false, "the revealed page was hidden for a reload")
-
-        TestUtils.pump(1.0)
-        XCTAssertTrue(dismissed, "the absolute deadline did not close the page")
+        // Past the stall timeout, several times over: the page must stay visible until the deadline.
+        var wasHidden = false
+        TestUtils.waitUntil("the absolute deadline closes the page") {
+            wasHidden = wasHidden || onMain { self.page(of: manager)?.isHidden } == true
+            return openFor != nil
+        }
+        XCTAssertFalse(wasHidden, "the revealed page was hidden for a reload")
+        XCTAssertGreaterThanOrEqual(openFor ?? 0, WebViewManager.contentShownDeadline,
+                                    "the revealed page was taken down by the stall timer")
     }
 
     /// A content page reports itself shown while it is still loading, and answers the
@@ -967,7 +973,6 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
     /// closed at the deadline although it is on screen.
     func testAShownReportSentWhileLoadingIsNotLostToTheSizeReport() {
         let countly = startInstance()
-        WebViewManager.contentShownDeadline = 2.5
         let page = """
         <html><body>ok<script>
         var shown = [{ key: '[CLY]_content_shown', segmentation: { content_id: 'c1', journey_id: 'j1', journey_definition_id: 'd1' } }];
@@ -979,11 +984,13 @@ final class WebViewPresentationTests: CountlyBaseTestCase {
         });
         </script></body></html>
         """
-        var dismissed = false
-        present(countly, url: "https://example.com/o/sdk/content", html: page, dismiss: { dismissed = true })
+        let manager = present(countly, url: "https://example.com/o/sdk/content", html: page)
+        XCTAssertNotNil(onMain { manager.contentShownDeadlineTimer }, "a content page starts with a deadline")
 
-        TestUtils.pump(4.0)
-        XCTAssertFalse(dismissed, "the page's shown report was lost and the page was closed at the deadline")
+        TestUtils.waitUntil("the page's shown report is recorded", timeout: TestUtils.webKitTimeout) {
+            self.recordedEvents(of: countly).contains { $0["key"] as? String == "[CLY]_content_shown" }
+        }
+        XCTAssertNil(onMain { manager.contentShownDeadlineTimer }, "the shown page would still be closed at the deadline")
     }
 
     /// A feedback widget renders as soon as it loads and never sends a shown event,

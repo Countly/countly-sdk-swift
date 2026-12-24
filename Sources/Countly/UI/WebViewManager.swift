@@ -216,7 +216,7 @@ final class WebViewManager: NSObject {
 
     /// Fires when a content page has not reported `[CLY]_content_shown` within
     /// `contentShownDeadline` of being presented, whatever else happened to it.
-    private var contentShownDeadlineTimer: Timer?
+    private(set) var contentShownDeadlineTimer: Timer?
 
     /// How long a content page has to report itself shown before it is closed.
     ///
