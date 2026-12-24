@@ -121,6 +121,10 @@ final class HealthTracker {
     /// a feature area follow that consent. Set once the modules exist.
     var consentChecker: ((ConsentFeature) -> Bool)?
 
+    /// Answers whether the health check has to wait for the user's decision about the
+    /// consent, after which it is sent again. Set once the modules exist.
+    var waitsForDecision: (() -> Bool)?
+
     private var countLogWarning: Int = 0
     private var countLogError: Int = 0
     private var countBackoffRequest: Int = 0
@@ -458,6 +462,11 @@ final class HealthTracker {
 
         guard networkingEnabled else {
             logger?.d(Self.module, "sendHealthCheck", "health check send skipped, networking is disabled by behavior settings")
+            return
+        }
+
+        guard !(waitsForDecision?() ?? false) else {
+            logger?.d(Self.module, "sendHealthCheck", "the health check waits until the user decides about the consent")
             return
         }
 

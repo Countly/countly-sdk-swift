@@ -84,7 +84,7 @@ final class CrashModule: ModuleBase {
 
     /// Takes over the segmentation from the config, once crashes consent allows
     /// keeping it.
-    private func applyConfiguredSegmentation() {
+    func applyConfiguredSegmentation() {
         guard let segmentation = core.config.crashSegmentation else { return }
         guard core.modules.consent.hasConsent(for: .crashReporting) else {
             logV("applyConfiguredSegmentation", "no crashes consent given, the crash segmentation from the config is kept until it is given")
@@ -95,6 +95,8 @@ final class CrashModule: ModuleBase {
 
     /// Sets the segmentation merged into every crash report.
     func setCrashSegmentation(_ segmentation: [String: Any]) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("setCrashSegmentation", "global crash segmentation is being set, keyCount: [\(segmentation.count)]")
         logD("setCrashSegmentation", "global crash segmentation keys, keys: [\(segmentation.keys.sorted().joined(separator: ", "))]")
         logV("setCrashSegmentation", "global crash segmentation detail, segmentation: [\(segmentation)]")
@@ -158,6 +160,12 @@ final class CrashModule: ModuleBase {
             return
         }
 
+        // A detected crash could only be reported by storing it.
+        guard !core.modules.consent.isUndecided else {
+            logD("startCrashReporting", "crash handlers are not installed until the user decides about the consent")
+            return
+        }
+
         stateLock.lock()
         defer { stateLock.unlock() }
 
@@ -181,7 +189,11 @@ final class CrashModule: ModuleBase {
         // even when no handler was ever installed and a consent withdrawal has to
         // drop them either way.
         clearCrashLogs()
+        removeCrashHandlers()
+    }
 
+    /// Stops reporting detected crashes and keeps the breadcrumbs.
+    func removeCrashHandlers() {
         stateLock.lock()
         defer { stateLock.unlock() }
 
@@ -210,6 +222,7 @@ final class CrashModule: ModuleBase {
         }
         logV("recordException", "exception recording detail, exception: [\(exception)], segmentation: [\(segmentation ?? [:])]")
 
+        let refusalCount = core.modules.consent.refusalCount
         guard core.modules.consent.hasConsent(for: .crashReporting) else {
             logV("recordException", "no crashes consent given, exception is not recorded")
             return
@@ -223,7 +236,8 @@ final class CrashModule: ModuleBase {
                userInfo: exception.userInfo as? [String: Any] ?? [:],
                segmentationOverride: overrides,
                isFatal: isFatal,
-               isAutoDetected: false)
+               isAutoDetected: false,
+               refusalCount: refusalCount)
     }
 
     /// Records an error described by a name rather than an exception.
@@ -285,7 +299,7 @@ final class CrashModule: ModuleBase {
             return
         }
 
-        guard core.modules.consent.hasConsent(for: .crashReporting) else {
+        guard core.modules.consent.hasConsent(for: .crashReporting), !core.modules.consent.isUndecided else {
             logD("handleAutoDetectedCrash", "the detected crash is not reported, no crashes consent is given")
             return
         }
@@ -305,13 +319,18 @@ final class CrashModule: ModuleBase {
     /// send; everything else joins the queue and starts a drain. Either way the
     /// breadcrumbs are cleared once the crash is processed, sent or filtered, so
     /// the next report starts with a fresh trail.
+    ///
+    /// - Parameter refusalCount: the count of removed consents when the call began.
+    ///   The filter callback runs without holding a decision back, so a report whose
+    ///   consent was removed meanwhile is dropped.
     private func handle(name: String,
                         description: String,
                         stackTrace: [String],
                         userInfo: [String: Any],
                         segmentationOverride: [String: Any]?,
                         isFatal: Bool,
-                        isAutoDetected: Bool) {
+                        isAutoDetected: Bool,
+                        refusalCount: Int = 0) {
         guard core.serverConfig.crashReportingEnabled else {
             logD("handle", "crash report is dropped before it is built, crash reporting is disabled by server config, isFatal: [\(isFatal)], isAutoDetected: [\(isAutoDetected)]")
             return
@@ -372,16 +391,33 @@ final class CrashModule: ModuleBase {
 
         if isAutoDetected {
             core.network.storeCrashReport(payload?.urlEscaped)
-        } else {
-            core.network.sendCrashReport(payload?.urlEscaped)
-            // The process usually ends right after an unhandled error.
-            if isFatal {
-                core.requestQueueStore.saveSync()
-            }
-            core.modules.content.contentTriggerRecorded(.init(key: ContentTriggerKey.crash))
+        } else if !queueReport(payload, name: name, isFatal: isFatal, refusalCount: refusalCount) {
+            return
         }
 
         finishProcessing(isAutoDetected: isAutoDetected)
+    }
+
+    /// Queues a finished report, unless the consent was removed or the user changed
+    /// since the call that recorded it began.
+    ///
+    /// - Returns: `false` when the report is dropped.
+    private func queueReport(_ payload: String?, name: String, isFatal: Bool, refusalCount: Int) -> Bool {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
+
+        guard refusalCount == core.modules.consent.refusalCount else {
+            logD("handle", "crash report is dropped, the consent was removed or the user changed while it was built, crashName: [\(name)]")
+            return false
+        }
+
+        core.network.sendCrashReport(payload?.urlEscaped)
+        // The process usually ends right after an unhandled error.
+        if isFatal {
+            core.requestQueueStore.saveSync()
+        }
+        core.modules.content.contentTriggerRecorded(.init(key: ContentTriggerKey.crash))
+        return true
     }
 
     /// Clears the breadcrumbs of a processed crash. An automatically detected
@@ -457,6 +493,8 @@ final class CrashModule: ModuleBase {
 
     /// Records a breadcrumb, dropping the oldest when the buffer is full.
     func log(_ text: String) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("log", "crash breadcrumb recording requested, textLength: [\(text.count)]")
 
         guard core.modules.consent.hasConsent(for: .crashReporting) else {

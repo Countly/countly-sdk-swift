@@ -530,6 +530,15 @@ final class LogGatherer {
         }
     }
 
+    /// Drops every line that waits for a consent, so a later consent does not upload
+    /// it.
+    func dropLinesAwaitingConsent() {
+        lock.lock()
+        awaitingConsent.removeAll()
+        awaitingChars = 0
+        lock.unlock()
+    }
+
     /// Timer flush, so a buffer that never fills a batch still goes out.
     func scheduleFlush() {
         guard isGathering, heldLineCount > 0 else { return }
