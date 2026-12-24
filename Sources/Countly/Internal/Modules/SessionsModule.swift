@@ -126,6 +126,8 @@ final class SessionsModule: ModuleBase {
     /// - Parameter automatically: whether the SDK begins it on its own, as automatic
     ///   session tracking does, rather than the host application.
     func beginSession(automatically: Bool = false) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("beginSession", "session begin requested, isSessionStarted: [\(isSessionStarted)], automaticSessionTracking: [\(core.serverConfig.automaticSessionTrackingEnabled)]")
         guard core.modules.consent.hasConsent(for: .sessions) else {
             logV("beginSession", "no consent for sessions, no session will be started")
@@ -192,6 +194,8 @@ final class SessionsModule: ModuleBase {
     /// - Parameter automatically: whether the SDK sends the update on its timer,
     ///   rather than the host application calling for it.
     func updateSession(automatically: Bool = false) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("updateSession", "session update requested, isSessionStarted: [\(isSessionStarted)]")
         guard core.modules.consent.hasConsent(for: .sessions) else {
             logV("updateSession", "no consent for sessions, the session duration will not be updated")
@@ -229,6 +233,8 @@ final class SessionsModule: ModuleBase {
     /// - Parameter automatically: whether the SDK ends the session by itself,
     ///   rather than the host application calling for it.
     func endSession(automatically: Bool = false) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("endSession", "session end requested, isSessionStarted: [\(isSessionStarted)]")
         guard core.modules.consent.hasConsent(for: .sessions) else {
             logV("endSession", "no consent for sessions, the session will not be ended")
@@ -260,6 +266,16 @@ final class SessionsModule: ModuleBase {
         core.network.enqueueAndProceed(queryString)
         core.modules.views.resetFirstView()
         core.healthTracker.saveState()
+    }
+
+    /// Drops the running session without reporting its end. The next one starts over,
+    /// with a first view of its own.
+    func forgetSession() {
+        isSessionStarted = false
+        isSessionStartedAutomatically = false
+        unsentSessionLength = 0
+        lastSessionStartTime = 0
+        core.modules.views.resetFirstView()
     }
 
     /// Ignores a session call made in the wrong session state. Only a call of the

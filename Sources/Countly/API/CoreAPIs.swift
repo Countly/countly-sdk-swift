@@ -518,10 +518,12 @@ public final class ConsentAPI: CountlyAPIBase {
 
     /// Whether a feature may currently be used.
     ///
-    /// Always `true` when the integration does not require consent.
+    /// Always `true` when the integration does not require consent. In temporary
+    /// consent mode `false` until the user gives the consent, also while the SDK
+    /// already records.
     public func hasConsent(for feature: ConsentFeature) -> Bool {
         guard let core = core() else { return false }
-        let granted = core.modules.consent.hasConsent(for: feature)
+        let granted = core.modules.consent.isConsentGiven(for: feature)
         core.logger.d(Self.module, "hasConsent", "a consent state was read through the public API, feature: [\(feature.wireName)], granted: [\(granted)]")
         return granted
     }
@@ -644,10 +646,11 @@ public final class RequestQueueAPI: CountlyAPIBase {
 
     private static let module = "RequestQueue"
 
-    /// How many requests are waiting.
+    /// How many requests are waiting, those that temporary consent mode keeps in
+    /// memory included.
     public var count: Int {
         guard let core = core() else { return 0 }
-        let queued = core.requestQueueStore.count
+        let queued = core.requestQueueStore.count + core.requestQueueStore.heldCount
         core.logger.d(Self.module, "count", "the request queue size was read through the public API, queuedRequestCount: [\(queued)]")
         return queued
     }
@@ -659,7 +662,7 @@ public final class RequestQueueAPI: CountlyAPIBase {
     /// not change the queue.
     public func queuedRequests() -> [String] {
         guard let core = core() else { return [] }
-        let queued = core.requestQueueStore.snapshot
+        let queued = core.requestQueueStore.snapshotWithHeldRequests
         core.logger.d(Self.module, "queuedRequests", "the request queue contents were read through the public API, queuedRequestCount: [\(queued.count)]")
         return queued
     }

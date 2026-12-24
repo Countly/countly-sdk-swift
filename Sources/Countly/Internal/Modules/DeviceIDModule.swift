@@ -275,6 +275,8 @@ final class DeviceIDModule: ModuleBase {
     }
 
     private func changeDeviceID(_ candidate: String?, onServer: Bool) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         var onServer = onServer
         let previousType = deviceIDType
 
@@ -316,6 +318,8 @@ final class DeviceIDModule: ModuleBase {
     /// releases them. No merge request is sent: the server never saw the
     /// placeholder.
     private func leaveTemporaryMode(to newID: String, isCustom: Bool) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("leaveTemporaryMode", "leaving temporary device ID mode and switching back to normal mode, developerSupplied: [\(isCustom)]")
 
         core.keyValueStore.isCustomDeviceID = isCustom
@@ -389,6 +393,7 @@ final class DeviceIDModule: ModuleBase {
         modules.remoteConfig.downloadRemoteConfigAutomatically()
         modules.views.startViewForCurrentScreenAfterIdentityChange()
         modules.push.deviceIDChangedWithoutMerge()
+        modules.consent.startAutomaticFeaturesIfUndecided()
         logD("changeDeviceID", "the new user is in place after the device ID change, newType: [\(deviceIDType)], isTemporary: [\(isTemporary)]")
     }
 
@@ -409,6 +414,7 @@ final class DeviceIDModule: ModuleBase {
         logD("mergeRequestWasAccepted", "the server accepted the device ID merge, the behavior settings and the remote config are fetched for the merged user")
         core.serverConfig.fetch(config: core.config)
         core.modules.remoteConfig.downloadRemoteConfigAutomatically()
+        core.modules.consent.sendWaitingRequests()
     }
 
     // MARK: - Lifecycle

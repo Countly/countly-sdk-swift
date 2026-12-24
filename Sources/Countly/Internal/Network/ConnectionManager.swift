@@ -249,7 +249,9 @@ final class ConnectionManager: NSObject {
         let elapsed = drainStartTime.map { -$0.timeIntervalSinceNow } ?? 0
         core.logger.d(Self.module, "proceedOnQueue", "request queue is empty, all requests are processed, totalTimeTaken: [\(elapsed.logSeconds)]")
 
-        if !hasAnyRequestFailed {
+        if core.requestQueueStore.heldCount > 0 {
+            core.logger.d(Self.module, "proceedOnQueue", "requests wait in memory until the user decides about the consent, queue flush runnables wait with them")
+        } else if !hasAnyRequestFailed {
             var runnables: [() -> Void] = []
             callbackQueue.sync {
                 if !queueFlushRunnables.isEmpty {

@@ -88,6 +88,8 @@ final class EventsModule: ModuleBase {
                      count: Int = 1,
                      sum: Double = 0,
                      duration: TimeInterval = 0) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("recordEvent", "recording an event, key: [\(key)], segmentationKeyCount: [\(segmentation?.count ?? 0)], count: [\(count)], sum: [\(sum.logValue)], duration: [\(duration.logSeconds)]")
 
         guard !key.isEmpty else {
@@ -152,6 +154,8 @@ final class EventsModule: ModuleBase {
                                      count: Int,
                                      sum: Double,
                                      duration: TimeInterval) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         guard ReservedEventKey.all.contains(key) else {
             logD("recordReservedEventFromHost", "the key is not reserved, it is recorded as a regular event, key: [\(key)]")
             recordEvent(key, segmentation: segmentation, count: count, sum: sum, duration: duration)
@@ -179,6 +183,8 @@ final class EventsModule: ModuleBase {
                              duration: TimeInterval = 0,
                              id: String? = nil,
                              timestamp: TimeInterval? = nil) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logD("recordReservedEvent", "recording a reserved event, key: [\(key)], segmentationKeys: [\(segmentation?.keys.sorted() ?? [])], count: [\(count)], sum: [\(sum.logValue)], duration: [\(duration.logSeconds)], idProvided: [\(id != nil)], timestampProvided: [\(timestamp != nil)]")
         logV("recordReservedEvent", "reserved event segmentation detail, key: [\(key)], segmentation: [\(segmentation ?? [:])]")
 
@@ -196,6 +202,8 @@ final class EventsModule: ModuleBase {
     /// Starts a timer under `key`. Ending it records an event carrying the elapsed
     /// duration.
     func startEvent(_ key: String) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("startEvent", "starting a timed event, key: [\(key)]")
 
         guard !key.isEmpty else {
@@ -226,6 +234,8 @@ final class EventsModule: ModuleBase {
 
     /// Ends a timer and records the event.
     func endEvent(_ key: String, segmentation: [String: Any]? = nil, count: Int = 1, sum: Double = 0) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("endEvent", "ending a timed event, key: [\(key)], segmentationKeyCount: [\(segmentation?.count ?? 0)], count: [\(count)], sum: [\(sum.logValue)]")
         logD("endEvent", "timed event end segmentation keys, key: [\(key)], segmentationKeys: [\(segmentation?.keys.sorted() ?? [])]")
 
@@ -257,6 +267,8 @@ final class EventsModule: ModuleBase {
 
     /// Discards a timer without recording anything.
     func cancelEvent(_ key: String) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("cancelEvent", "cancelling a timed event, key: [\(key)]")
 
         guard !key.isEmpty else {
@@ -509,6 +521,8 @@ final class EventsModule: ModuleBase {
     /// Moves the batch into the request queue without starting a drain.
     @discardableResult
     func addEventsToRequestQueue(callback: RequestCallback? = nil) -> Bool {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         guard let events = serializeRecordedEvents() else { return false }
         let queryString = "\(core.network.builder.queryEssentials())&\(QS.events)=\(events)"
         core.network.enqueue(queryString, callback: callback)
@@ -561,6 +575,16 @@ final class EventsModule: ModuleBase {
         persistRecordedEventsLocked()
     }
 
+    /// Drops the recorded and the timed events, and the chain to the previous event.
+    func forgetEvents() {
+        flushEvents()
+        clearAllTimedEvents()
+        eventLock.lock()
+        previousEventID = nil
+        previousEventName = nil
+        eventLock.unlock()
+    }
+
     // MARK: - Storage
 
     /// Writes the event queue to storage. The caller holds `eventLock`.
@@ -592,11 +616,6 @@ final class EventsModule: ModuleBase {
 
     override func halt(clearStorage: Bool) {
         sendEventsWithSaveIfNeeded()
-        flushEvents()
-        clearAllTimedEvents()
-        eventLock.lock()
-        previousEventID = nil
-        previousEventName = nil
-        eventLock.unlock()
+        forgetEvents()
     }
 }

@@ -68,6 +68,7 @@ final class ContentModule: ModuleBase {
     private var isZoneWanted = false
     private var isZoneExited = false
     private var behaviorSettingsSettled = false
+    private var isEntryOfBehaviorSettingsDone = false
     private var triggersHalted = false
 
     // Content trigger rounds, main queue only.
@@ -235,6 +236,18 @@ final class ContentModule: ModuleBase {
         stateLock.unlock()
         clearContentState()
         closeShownContent()
+    }
+
+    /// Enters the zone when the behavior settings stored at start ask for it, once in
+    /// a run: at init, or with the consent of a user who was undecided then.
+    func enterZoneOfBehaviorSettings() {
+        guard !core.modules.consent.isUndecided else { return }
+        stateLock.lock()
+        let isDone = isEntryOfBehaviorSettingsDone
+        isEntryOfBehaviorSettingsDone = true
+        stateLock.unlock()
+        guard !isDone else { return }
+        enterForServerIfNeeded(from: "didInit")
     }
 
     /// Enters the zone again once temporary device ID mode ends, when the server
@@ -431,6 +444,14 @@ final class ContentModule: ModuleBase {
         stateLock.unlock()
         guard !settled, earlyTriggers.count < Self.earlyTriggerLimit, !earlyTriggers.contains(trigger) else { return }
         earlyTriggers.append(trigger)
+    }
+
+    /// Forgets what was recorded before the behavior settings arrived, so it asks for
+    /// no content any more.
+    func forgetEarlyTriggers() {
+        DispatchQueue.main.async { [weak self] in
+            self?.earlyTriggers.removeAll()
+        }
     }
 
     /// Whether a matched trigger may start a round now. When it may, the time of
@@ -981,7 +1002,7 @@ final class ContentModule: ModuleBase {
     override func didInit() {
         // The server can ask for the zone to be entered without the application
         // doing anything.
-        enterForServerIfNeeded(from: "didInit")
+        enterZoneOfBehaviorSettings()
     }
 
     override func halt(clearStorage: Bool) {

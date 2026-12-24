@@ -33,6 +33,10 @@ final class SDKCore {
 
     let clock: MonotonicClock
 
+    /// Held by every call that records something, by a consent decision and by a
+    /// change of the user.
+    let recordingLock: RecordingLock
+
     /// The config this instance was started with. Mutated in place by behavior
     /// settings, which is how a server side limit change reaches the modules.
     let config: CountlyConfig
@@ -104,6 +108,7 @@ final class SDKCore {
         logger.gatherer = logGatherer
 
         self.clock = MonotonicClock()
+        self.recordingLock = RecordingLock(isUsed: config.enableTempConsentMode)
         self.limits = LimitsEnforcer(limits: config.sdkInternalLimits, logger: logger)
 
         self.keyValueStore = KeyValueStore(namespace: namespace, logger: logger)
@@ -163,7 +168,7 @@ extension SDKCore: LogGatheringTransport {
     /// Answered by the consent module, whose read neither logs nor waits on a
     /// lock held while logging, so it is safe inside a capture.
     func hasConsent(for feature: ConsentFeature) -> Bool {
-        modules.consent.hasConsent(for: feature)
+        modules.consent.isConsentGiven(for: feature)
     }
 
     func sendSdkLogs(_ payload: String) -> Bool {

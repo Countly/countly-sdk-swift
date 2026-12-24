@@ -191,6 +191,14 @@
     XCTAssertFalse([self.countly.consent hasConsentFor:ConsentFeatureCrashReporting]);
 }
 
+- (void)testTheTemporaryConsentModeIsOffUntilTheApplicationSetsIt
+{
+    CountlyConfig *config = [[CountlyConfig alloc] initWithAppKey:@"appkey" host:@"https://testing.count.ly"];
+    XCTAssertFalse(config.enableTempConsentMode);
+    config.enableTempConsentMode = YES;
+    XCTAssertTrue(config.enableTempConsentMode);
+}
+
 - (void)testTheDeviceIDReportsItsTypeAsANumber
 {
     XCTAssertEqualObjects(self.countly.deviceID.current, @"objc-device");
