@@ -79,6 +79,52 @@ final class TempConsentModeThreadTests: TempConsentModeTestCase {
         }
     }
 
+    /// An error of the previous user is dropped when the user changes during its crash
+    /// filter, and the breadcrumbs of the next user stay.
+    func testADroppedErrorLeavesTheBreadcrumbsOfTheNextUser() {
+        let countly = changeTheUserDuringAnError()
+        countly.crashes.recordError("of the next user")
+        countly.consent.giveAllConsents()
+        waitForRequest("crash")
+        settle()
+        XCTAssertEqual(server.received("crash").map { $0.crash?["_logs"] as? String }, ["of the next user"])
+    }
+
+    #if os(iOS) || os(visionOS) || os(macOS)
+    /// A dropped error asks for no content for the next user, and an error of that user
+    /// does.
+    func testADroppedErrorIsNoContentTriggerForTheNextUser() {
+        let settings = ServerConfigBuilder().contentTriggers(["e": [ContentTriggerKey.crash]])
+        server.answerSettings(settings)
+        let countly = changeTheUserDuringAnError()
+        countly.consent.giveAllConsents()
+        countly.content.enterContentZone()
+        waitForSettings(settings, in: countly)
+        // the SDK stores a time for each trigger that made it ask for content
+        let store = core(of: countly).keyValueStore
+        XCTAssertEqual(store.contentTriggerGaps.count, 0, "the error of the previous user")
+
+        countly.crashes.recordError("of the next user")
+        waitUntil("the error to ask for content") { store.contentTriggerGaps.count == 1 }
+    }
+    #endif
+
+    /// Starts undecided and records an error, during whose crash filter the user changes
+    /// and a breadcrumb of the next user is recorded.
+    private func changeTheUserDuringAnError() -> CountlyInstance {
+        var countly: CountlyInstance!
+        let config = undecidedConfig()
+        config.crashes.crashFilterCallback = { crash in
+            guard crash.crashDescription == "of the previous user" else { return false }
+            countly.deviceID.changeWithoutMerge("next_user")
+            countly.crashes.addCrashBreadcrumb("of the next user")
+            return false
+        }
+        countly = start(config)
+        countly.crashes.recordError("of the previous user")
+        return countly
+    }
+
     /// A decision that another thread makes while the SDK still starts counts. It is
     /// not written into the configuration object of the application, which can start
     /// another instance with it.
