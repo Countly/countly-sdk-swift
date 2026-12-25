@@ -28,6 +28,7 @@
 * Mitigated an issue where, on an iPhone with a camera cutout, the screen size sent with the content request for the orientation the device was not in was one cutout too wide or too short, so content placed for that orientation, such as after turning the device, could be laid out for the wrong size.
 * Mitigated an issue where, in an app that locks a screen sideways in code, content and feedback widgets turned upright with the device and were cut off. They now allow only the orientations the app's own screen allows.
 * Mitigated an issue where events sent by content were recorded without their duration, which left the average visible time of in-app messages and the average completion time of surveys empty.
+* Mitigated an issue where a request recorded at the moment the request queue was finished was sent later than the others.
 
 ## 26.8.0
 
