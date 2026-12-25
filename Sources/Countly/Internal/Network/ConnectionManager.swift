@@ -270,6 +270,13 @@ final class ConnectionManager: NSObject {
         drainStartTime = nil
         hasAnyRequestFailed = false
         releaseProcessing()
+
+        // The flag of this drain refused a request that was queued after the head was
+        // read, and one that a runnable queued.
+        if core.requestQueueStore.headEntry != nil {
+            core.logger.d(Self.module, "proceedOnQueue", "a request was queued while the queue was being finished, processing continues")
+            proceedOnQueue()
+        }
     }
 
     /// Sends the head of the queue.
