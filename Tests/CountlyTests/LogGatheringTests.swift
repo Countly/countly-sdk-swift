@@ -1675,22 +1675,19 @@ final class LogGatheringTests: CountlyBaseTestCase {
     func testASessionTickWhileSuspendedUploadsNoGatheredLines() throws {
         try skipUnlessNetworkIsInterceptable()
         MockURLProtocol.respondToEverything(json: #"{"result":"Success"}"#)
-        let countly = startArmed(id: "gather_suspended")
+        let countly = startInstance()
         let sessions = core(of: countly).modules.sessions
-        gatherer(of: countly).flushNow()
-        // Not driven by polling the queue: every poll logs lines of its own, which keep filling new batches.
-        TestUtils.waitUntil("the init lines are sent") {
-            !self.sentMessages().isEmpty && self.uploadedBatches(of: countly).isEmpty
-        }
+        TestUtils.waitUntil("a response without lg decides off") { gatherer(of: countly).currentState == .off }
+        // Armed after init: the init lines can take two batches, and the second would still go out while suspended.
+        gatherer(of: countly).apply(directive(id: "gather_suspended"), source: "test")
 
         countly.suspend()
-        let sentBeforeTicks = sentMessages().count
         countly.events.recordEvent("while_suspended")
         sessions.onUpdateTimer()
         sessions.onUpdateTimer()
         TestUtils.pump(0.3)
 
-        XCTAssertEqual(sentMessages().count, sentBeforeTicks, "a tick while suspended uploaded gathered lines")
+        XCTAssertEqual(sentMessages(), [], "a tick while suspended uploaded gathered lines")
         XCTAssertTrue(messages(gatherer(of: countly)).contains { $0.contains("while_suspended") })
 
         countly.resume()
