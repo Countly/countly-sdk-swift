@@ -370,7 +370,7 @@ final class StorageAndConfigTests: CountlyBaseTestCase {
 
         let copy = original.snapshot()
 
-        XCTAssertEqual(Mirror(reflecting: original).children.count, 69)
+        XCTAssertEqual(Mirror(reflecting: original).children.count, 70)
         XCTAssertEqual(Mirror(reflecting: original.sdkInternalLimits).children.count, 7)
         XCTAssertEqual(Mirror(reflecting: original.crashes).children.count, 1)
         XCTAssertEqual(Mirror(reflecting: original.content).children.count, 12)
