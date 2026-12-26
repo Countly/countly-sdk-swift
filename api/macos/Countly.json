@@ -8240,6 +8240,83 @@
           },
           {
             "kind": "Var",
+            "name": "enableTempConsentMode",
+            "printedName": "enableTempConsentMode",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "Bool",
+                "printedName": "Swift.Bool",
+                "usr": "s:Sb"
+              }
+            ],
+            "declKind": "Var",
+            "usr": "c:@M@Countly@objc(cs)CountlyConfig(py)enableTempConsentMode",
+            "mangledName": "$s7Countly0A6ConfigC21enableTempConsentModeSbvp",
+            "moduleName": "Countly",
+            "declAttributes": [
+              "HasInitialValue",
+              "Final",
+              "HasStorage",
+              "ObjC"
+            ],
+            "hasStorage": true,
+            "accessors": [
+              {
+                "kind": "Accessor",
+                "name": "Get",
+                "printedName": "Get()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Bool",
+                    "printedName": "Swift.Bool",
+                    "usr": "s:Sb"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "c:@M@Countly@objc(cs)CountlyConfig(im)enableTempConsentMode",
+                "mangledName": "$s7Countly0A6ConfigC21enableTempConsentModeSbvg",
+                "moduleName": "Countly",
+                "implicit": true,
+                "declAttributes": [
+                  "Final",
+                  "ObjC"
+                ],
+                "accessorKind": "get"
+              },
+              {
+                "kind": "Accessor",
+                "name": "Set",
+                "printedName": "Set()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Void",
+                    "printedName": "()"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Bool",
+                    "printedName": "Swift.Bool",
+                    "usr": "s:Sb"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "c:@M@Countly@objc(cs)CountlyConfig(im)setEnableTempConsentMode:",
+                "mangledName": "$s7Countly0A6ConfigC21enableTempConsentModeSbvs",
+                "moduleName": "Countly",
+                "implicit": true,
+                "declAttributes": [
+                  "Final",
+                  "ObjC"
+                ],
+                "accessorKind": "set"
+              }
+            ]
+          },
+          {
+            "kind": "Var",
             "name": "pushTestMode",
             "printedName": "pushTestMode",
             "children": [

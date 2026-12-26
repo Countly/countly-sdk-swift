@@ -296,6 +296,7 @@ final class StorageAndConfigTests: CountlyBaseTestCase {
         original.requiresConsent = true
         original.consents = [.events]
         original.enableAllConsents = true
+        original.enableTempConsentMode = true
         original.pushTestMode = .development
         original.sendPushTokenAlways = true
         original.disableAutomaticPushHandling = true

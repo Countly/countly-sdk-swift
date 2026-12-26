@@ -36,6 +36,10 @@ final class PushModule: ModuleBase {
     /// starts again whenever its consent is given again, the replay only once.
     private var hasReplayedLaunchNotification = false
 
+    /// The device ID that a merge gave the user the token was sent for, while they were
+    /// undecided about the consent. The server follows only once that merge is sent.
+    private var mergedTokenDeviceID: String?
+
     /// The last token sent and when on the uptime clock, so the same token
     /// reported again within a minute is sent once.
     private var lastSentToken: (value: String, uptime: TimeInterval)?
@@ -141,17 +145,43 @@ final class PushModule: ModuleBase {
             logD("clearTokenForLeavingUser", "no push token was sent for the leaving device ID, nothing is cleared")
             return
         }
+        guard !core.modules.consent.isUndecided else {
+            logD("clearTokenForLeavingUser", "nothing is sent while the user has not decided about the consent, the push token moves or is cleared with the decision")
+            return
+        }
         logD("clearTokenForLeavingUser", "the push token sent for the leaving device ID is cleared under that device ID")
         send(token: "", essentials: core.network.builder.queryEssentials(deviceID: deviceID, typeValue: typeValue))
         core.keyValueStore.pushTokenDeviceID = nil
+    }
+
+    /// Takes back the token that the server has from this device, when a user who had
+    /// not decided yet refuses the consent. Sent under the device ID the token was
+    /// sent for, which can be the one of a previous user.
+    func clearTokenAfterRefusal() {
+        guard let deviceID = core.keyValueStore.pushTokenDeviceID else { return }
+        let type: DeviceIDType = deviceID == core.keyValueStore.generatedUUID ? .sdkGenerated : .developerSupplied
+        clearTokenForLeavingUser(deviceID: deviceID, typeValue: type.wireValue)
     }
 
     /// Follows a device ID change with merge: the server moves the token to the
     /// new device ID with the rest of the profile, so nothing is sent and the
     /// record of whom it was sent for moves along.
     func deviceIDMerged(from oldDeviceID: String, into newDeviceID: String) {
-        guard core.keyValueStore.pushTokenDeviceID == oldDeviceID else { return }
+        guard oldDeviceID == mergedTokenDeviceID ?? core.keyValueStore.pushTokenDeviceID else { return }
+        guard !core.modules.consent.isUndecided else {
+            mergedTokenDeviceID = newDeviceID
+            return
+        }
         core.keyValueStore.pushTokenDeviceID = newDeviceID
+    }
+
+    /// Ends a merge made while the user was undecided. The record of whom the token was
+    /// sent for follows the merge when it is sent, and stays when it was deleted.
+    func finishMergeWhileUndecided(isSent: Bool) {
+        if isSent, let mergedTokenDeviceID {
+            core.keyValueStore.pushTokenDeviceID = mergedTokenDeviceID
+        }
+        mergedTokenDeviceID = nil
     }
 
     /// Follows the end of temporary device ID mode: a token queued under the
@@ -178,7 +208,12 @@ final class PushModule: ModuleBase {
         stopPushNotifications()
         guard !silently, isDefaultInstance, isEnabledOnInitialConfig || hadToken else { return }
         logD("consentRemoved", "push consent was removed, the push token is cleared on the server")
-        clearToken()
+        if let deviceID = core.keyValueStore.pushTokenDeviceID, deviceID != core.modules.deviceID.deviceID {
+            // A previous user who left while undecided, and nothing was sent for the current one yet.
+            clearTokenAfterRefusal()
+        } else {
+            clearToken()
+        }
     }
 
     /// Whether this instance asked for foreground notifications not to be shown.

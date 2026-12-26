@@ -42,6 +42,13 @@ final class RequestQueueStore: @unchecked Sendable {
     private var entries: [QueuedRequest] = []
     private var nextSequence: Int64 = 1
 
+    /// The requests recorded while the user is undecided about the consent, oldest
+    /// first. They are not part of the queue, and never written to disk.
+    private var heldRequests: [QueuedRequest] = []
+
+    /// Whether a new request joins the held ones rather than the queue.
+    private var isHolding = false
+
     /// Whether the database could not be read yet. The queue then holds only what
     /// was recorded since, and the database's queue goes in front of it once a sync
     /// opens it.
@@ -169,6 +176,20 @@ final class RequestQueueStore: @unchecked Sendable {
         return entries.contains { predicate($0.request) }
     }
 
+    /// How many requests are held apart from the queue.
+    var heldCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return heldRequests.count
+    }
+
+    /// A copy of the whole queue and the held requests after it, oldest first.
+    var snapshotWithHeldRequests: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return (entries + heldRequests).map(\.request)
+    }
+
     /// A copy of the whole queue, oldest first.
     ///
     /// Taken under the lock so a caller iterating it cannot observe a queue that a
@@ -207,6 +228,11 @@ final class RequestQueueStore: @unchecked Sendable {
 
         lock.lock()
         defer { lock.unlock() }
+
+        guard !isHolding else {
+            holdLocked(stamped)
+            return stamped
+        }
 
         trimToLimitLocked()
         appendLocked(stamped)
@@ -252,9 +278,77 @@ final class RequestQueueStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
 
+        guard !isHolding else {
+            holdLocked(queryString)
+            return
+        }
+
         trimToLimitLocked()
         appendLocked(queryString)
         logger?.d(Self.module, "appendVerbatim", "a request was stored verbatim, queryStringLength: [\(queryString.count)], queuedRequestCount: [\(entries.count)]")
+    }
+
+    // MARK: - Held requests
+
+    /// Keeps every request from now on in memory only, apart from the queue, which
+    /// goes on sending what it has.
+    func startHolding() {
+        lock.lock()
+        defer { lock.unlock() }
+        isHolding = true
+    }
+
+    /// Lets new requests join the queue again.
+    ///
+    /// - Parameter keepingRequests: whether the held requests go to the end of the
+    ///   queue, where the oldest are dropped when both do not fit, or are deleted.
+    /// - Returns: the held requests that are in the queue now.
+    func stopHolding(keepingRequests: Bool) -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+
+        isHolding = false
+        guard keepingRequests else {
+            deleteHeldRequests()
+            return []
+        }
+
+        logger?.d(Self.module, "stopHolding", "the requests held in memory join the queue, heldRequestCount: [\(heldRequests.count)], queuedRequestCount: [\(entries.count)]")
+        let firstSequence = nextSequence
+        for held in heldRequests { appendLocked(held.request) }
+        heldRequests.removeAll()
+
+        if entries.count > storedRequestsLimit { removeOldAgeRequestsLocked() }
+        dropOldestLocked(&entries, from: "stopHolding")
+        return entries.filter { $0.sequence >= firstSequence }.map(\.request)
+    }
+
+    /// Deletes the held requests. The one place that decides what a removed consent
+    /// or another user leaves of them.
+    func deleteHeldRequests() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !heldRequests.isEmpty else { return }
+        logger?.d(Self.module, "deleteHeldRequests", "the requests held in memory are deleted, heldRequestCount: [\(heldRequests.count)]")
+        heldRequests.removeAll()
+    }
+
+    /// Keeps a request in memory, as many as the queue may hold. The caller holds the
+    /// lock.
+    private func holdLocked(_ request: String) {
+        heldRequests.append(QueuedRequest(sequence: 0, request: request))
+        dropOldestLocked(&heldRequests, from: "holdLocked")
+        logger?.d(Self.module, "holdLocked", "the request is held in memory until the user decides about the consent, queryStringLength: [\(request.count)], heldRequestCount: [\(heldRequests.count)]")
+    }
+
+    /// Drops the oldest requests of a list that is over the limit of the queue. The
+    /// caller holds the lock.
+    private func dropOldestLocked(_ requests: inout [QueuedRequest], from function: String) {
+        let excess = requests.count - storedRequestsLimit
+        guard excess > 0 else { return }
+        logger?.w(Self.module, function, "the oldest requests are dropped because there are more than the queue may hold, requestCount: [\(requests.count)], storedRequestsLimit: [\(storedRequestsLimit)], droppedRequestCount: [\(excess)]")
+        logger?.healthTracker?.recordLogCode(HealthLogCode.queueFull, count: excess)
+        requests.removeFirst(excess)
     }
 
     /// Removes the request at the head of the queue, but only if it still is the
@@ -329,7 +423,7 @@ final class RequestQueueStore: @unchecked Sendable {
         let realID = "&\(QS.deviceID)=\(deviceID.urlEscaped)"
 
         // Runs at every start, so a queue with nothing to rewrite is not written.
-        guard isDetached || entries.contains(where: { $0.request.contains(temporaryID) }) else {
+        guard isDetached || (entries + heldRequests).contains(where: { $0.request.contains(temporaryID) }) else {
             logger?.d(Self.module, "replaceTemporaryDeviceIDs", "no queued request carries the temporary device ID, nothing is rewritten, queuedRequestCount: [\(entries.count)]")
             return
         }
@@ -437,7 +531,7 @@ final class RequestQueueStore: @unchecked Sendable {
             .joined(separator: "&")
     }
 
-    /// Makes a change meant for the whole queue, and keeps it for the database's
+    /// Makes a change meant for the whole queue and the held requests, and keeps it for the database's
     /// queue while that has not been read yet, since its requests are not in memory
     /// to receive it. The caller holds the lock.
     ///
@@ -447,6 +541,9 @@ final class RequestQueueStore: @unchecked Sendable {
     private func changeWholeQueueLocked<Result>(replacingEarlierChanges: Bool = false,
                                                 _ change: @escaping (inout [QueuedRequest]) -> Result) -> Result {
         let result = change(&entries)
+        if !heldRequests.isEmpty {
+            _ = change(&heldRequests)
+        }
         if isDetached {
             if replacingEarlierChanges {
                 detachedChanges.removeAll()

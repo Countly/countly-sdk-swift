@@ -354,6 +354,8 @@ final class ViewsModule: ModuleBase {
                                    customSegmentation: [String: Any]?,
                                    isAutoStoppedView: Bool,
                                    isAutomatic: Bool = false) -> String? {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         guard !viewName.isEmpty else {
             logW("startViewInternal", "view name is null or empty, start view will be ignored")
             core.healthTracker.recordLogCode(HealthLogCode.emptyViewName, area: .views)
@@ -428,6 +430,8 @@ final class ViewsModule: ModuleBase {
     ///   paused or stopped for the background. A paused view's end event carries
     ///   a duration of 0, its time having been reported when it was paused.
     private func stopViewInternal(viewID: String, customSegmentation: [String: Any]?, keepsView: Bool) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         guard validateViewOperation(viewID: viewID, operation: "stop view by ID") else { return }
 
         guard let viewData = viewDataDictionary[viewID] else {
@@ -607,6 +611,11 @@ final class ViewsModule: ModuleBase {
         stopAllViewsInternal(segmentation: nil)
 
         // What consent or the behavior settings kept from being stopped above goes too.
+        forgetViews()
+    }
+
+    /// Drops every view without recording its end, and which view was shown last.
+    func forgetViews() {
         viewDataDictionary.removeAll()
         restartedViewIDs.removeAll()
         currentViewID = nil
@@ -814,6 +823,8 @@ final class ViewsModule: ModuleBase {
     /// actually changes, and a repeated event would inflate the numbers.
     func recordOrientation(force: Bool = false) {
         #if os(iOS)
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         guard core.config.enableOrientationTracking else {
             logD("recordOrientation", "orientation tracking is disabled by the init config, orientation recording will be ignored")
             return
