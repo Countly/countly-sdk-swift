@@ -162,6 +162,7 @@ enum LogGatheringScope: Hashable {
         case FeedbackModule.moduleName: return .feature(.feedback)
         case RemoteConfigModule.moduleName: return .feature(.remoteConfig)
         case ContentModule.moduleName: return .feature(.content)
+        case ClicksModule.moduleName: return .feature(.clicks)
         case "DeviceMetrics": return .feature(.metrics)
         default: return .unattributed
         }

@@ -216,7 +216,8 @@ public final class CountlyInstance: NSObject {
             feedback: FeedbackModule(core: core),
             content: ContentModule(core: core),
             push: PushModule(core: core),
-            connectionTest: ConnectionTestModule(core: core))
+            connectionTest: ConnectionTestModule(core: core),
+            clicks: ClicksModule(core: core))
 
         core.attach(network: network, modules: modules)
 

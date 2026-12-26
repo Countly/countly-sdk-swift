@@ -84,7 +84,7 @@ final class ConsentModule: ModuleBase {
     private static let grantOrder: [ConsentFeature] = [
         .sessions, .userDetails, .location, .events, .crashReporting,
         .pushNotifications, .viewTracking, .attribution,
-        .feedback, .remoteConfig, .content, .metrics, .starRating,
+        .feedback, .remoteConfig, .content, .metrics, .starRating, .clicks,
     ]
 
     /// The order consent is withdrawn in. The features that close while their
@@ -94,7 +94,7 @@ final class ConsentModule: ModuleBase {
     private static let revokeOrder: [ConsentFeature] = [
         .userDetails, .viewTracking, .sessions, .events, .crashReporting,
         .pushNotifications, .location, .attribution,
-        .feedback, .remoteConfig, .content, .metrics, .starRating,
+        .feedback, .remoteConfig, .content, .metrics, .starRating, .clicks,
     ]
 
     /// Feature names in a stable order, so a before and after state can be
@@ -476,6 +476,13 @@ final class ConsentModule: ModuleBase {
                 logD("consentDidChange", "consent granted, feature: [\(feature.wireName)], metrics will be included in requests")
             } else {
                 logD("consentDidChange", "consent cancelled, feature: [\(feature.wireName)], metrics will be omitted from requests")
+            }
+
+        case .clicks:
+            if isGranted {
+                logD("consentDidChange", "consent granted, feature: [\(feature.wireName)], rage clicks will be recorded if they are enabled")
+            } else {
+                logD("consentDidChange", "consent cancelled, feature: [\(feature.wireName)], rage clicks will no longer be recorded")
             }
         }
     }

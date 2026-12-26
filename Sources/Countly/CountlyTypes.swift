@@ -67,6 +67,8 @@ import Foundation
     case metrics
     /// The legacy rating call `recordRatingWidget(id:rating:email:comment:userCanBeContacted:)`.
     case starRating
+    /// Rage clicks, see ``CountlyConfig/enableRageClickTracking``.
+    case clicks
 
     /// The name this feature carries on the wire.
     public var wireName: String {
@@ -84,6 +86,7 @@ import Foundation
         case .content: return "content"
         case .metrics: return "metrics"
         case .starRating: return "star-rating"
+        case .clicks: return "clicks"
         }
     }
 

@@ -100,10 +100,14 @@ public final class CountlyConfig: NSObject {
     /// Reports a view every time a view controller appears.
     public var enableAutomaticViewTracking: Bool = false
 
-    /// Stops the SDK from exchanging `UIViewController.viewDidAppear` and
-    /// `viewDidDisappear` implementations.
+    /// Stops the SDK from exchanging the implementations of
+    /// `UIViewController.viewDidAppear` and `viewDidDisappear`, and of
+    /// `UIApplication.sendEvent`.
     ///
-    /// That exchange is the only thing automatic view tracking watches, so this
+    /// The last one is what finds rage clicks, so this turns
+    /// ``enableRageClickTracking`` off.
+    ///
+    /// The other two are the only thing automatic view tracking watches, so this
     /// also turns automatic view tracking off, whatever
     /// ``enableAutomaticViewTracking`` says. Report screens with ``ViewsAPI`` or
     /// the SwiftUI `countlyView(_:segmentation:instance:)` modifier instead.
@@ -386,6 +390,29 @@ public final class CountlyConfig: NSObject {
     /// off. Default off.
     public var enableRequestCompression: Bool = false
 
+    // MARK: - Rage clicks
+
+    /// Records rage clicks on iOS: 4 taps on one spot of the screen within a
+    /// second, a sign that nothing seemed to happen.
+    ///
+    /// Each is recorded with the current view, the place of its first tap and the
+    /// class and accessibility identifier of the tapped view, never its text, at
+    /// most 10 times each time the user is on a view.
+    ///
+    /// To leave out a view that is tapped fast on purpose, such as a quantity
+    /// button, and the views inside it, put `cly_frustration_ignore` in its
+    /// accessibility identifier. A `UIStepper` is always left out.
+    ///
+    /// A SwiftUI screen is mostly one view, so its elements have the same name, and
+    /// the accessibility identifier of a SwiftUI element does not leave it out.
+    ///
+    /// Update the Countly server first: a server from 26.01 on that does not show
+    /// frustration clicks yet lists a view named "[CLY]_action" for them.
+    ///
+    /// When consent is required, this needs the ``ConsentFeature/clicks`` consent.
+    /// ``disableSwizzling`` turns it off.
+    public var enableRageClickTracking: Bool = false
+
     // MARK: - Health check
 
     /// Stops the health check request the SDK sends once per start. The counters
@@ -591,6 +618,8 @@ public final class CountlyConfig: NSObject {
         copy.automaticViewTrackingExclusionList = automaticViewTrackingExclusionList
         copy.globalViewSegmentation = globalViewSegmentation
         copy.disableViewRestartForManualRecording = disableViewRestartForManualRecording
+
+        copy.enableRageClickTracking = enableRageClickTracking
 
         copy.requiresConsent = requiresConsent
         copy.consents = consents
