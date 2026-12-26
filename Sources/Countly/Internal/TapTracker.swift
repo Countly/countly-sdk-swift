@@ -32,9 +32,9 @@ final class TapTracker {
     private let swizzleLock = NSLock()
     private var hasSwizzled = false
 
-    /// Where and when the followed finger went down, or `nil` once its touch is no
-    /// tap any more. Used on the main thread only, where every event arrives.
-    private var touchDown: (point: CGPoint, time: TimeInterval)?
+    /// The tap the followed touch becomes when it ends, or `nil` once it can be none.
+    /// Used on the main thread only, where every event arrives.
+    private var startedTap: Tap?
 
     private init() {}
 
@@ -64,25 +64,26 @@ final class TapTracker {
         guard !subscribers.isEmpty, event.type == .touches else { return }
 
         guard let touches = event.allTouches, touches.count == 1, let touch = touches.first else {
-            touchDown = nil
+            startedTap = nil
             return
         }
 
         let point = touch.location(in: nil)
         if touch.phase == .began {
-            touchDown = (point, touch.timestamp)
+            startedTap = Tap(touch, at: point)
             return
         }
 
-        guard let start = touchDown,
+        guard var tap = startedTap,
               touch.phase != .cancelled,
-              hypot(point.x - start.point.x, point.y - start.point.y) <= Self.maxMovement,
-              touch.timestamp - start.time < Self.maxDuration else {
-            touchDown = nil
+              hypot(point.x - tap.point.x, point.y - tap.point.y) <= Self.maxMovement,
+              touch.timestamp - tap.time < Self.maxDuration else {
+            startedTap = nil
             return
         }
 
-        guard touch.phase == .ended, let tap = Tap(touch, at: point) else { return }
+        guard touch.phase == .ended else { return }
+        tap.time = touch.timestamp
         for module in subscribers.current() {
             module.handle(tap)
         }
@@ -105,7 +106,9 @@ extension UIApplication {
     }
 }
 
-/// A tap on a screen of the application.
+/// A tap on a screen of the application, with the element the finger went down on. The
+/// touch can have no view any more when it ends: the application can replace the view
+/// meanwhile, and on iOS 27 the touch of a SwiftUI button loses it.
 struct Tap {
 
     /// A view with this text in its accessibility identifier is tapped fast on
@@ -114,9 +117,9 @@ struct Tap {
     private static let nameLevels = 3
     private static let maxNameLength = 128
 
-    /// When it ended, on the clock of touch events, which a change of the device
-    /// clock does not move.
-    let time: TimeInterval
+    /// When it started and, once the finger went up, when it ended, on the clock of
+    /// touch events, which a change of the device clock does not move.
+    var time: TimeInterval
 
     /// Where it was in its window, in points.
     let point: CGPoint
@@ -124,9 +127,14 @@ struct Tap {
     /// The size of the window, in points.
     let windowSize: CGSize
 
-    /// The control or the cell the touched view is part of, or the view itself.
-    let element: UIView
+    /// The name of the control or the cell the touched view is part of, or of the view
+    /// itself.
+    let elementName: String
 
+    /// Tells the screen the element is on from other screens, by its view controller.
+    let screen: String
+
+    /// - Parameter touch: The touch that starts.
     /// - Returns: `nil` for a tap that is left out: one on a view that is tapped
     ///   fast on purpose, or in a window above the normal level, which is no screen
     ///   of the application, such as the keyboard or the content this SDK shows.
@@ -143,28 +151,31 @@ struct Tap {
         self.time = touch.timestamp
         self.point = point
         self.windowSize = window.bounds.size
-        self.element = element
+        self.elementName = Self.name(of: element)
+        self.screen = Self.screen(of: element)
     }
 
-    /// Names the element by its class and ID, such as "UIButton#pay", or without an
+    /// Names an element by its class and ID, such as "UIButton#pay", or without an
     /// ID after up to two views it is in, such as "CartView > UIImageView".
-    var elementName: String {
+    private static func name(of element: UIView) -> String {
         var names: [String] = []
-        for view in Self.withContainers(element).prefix(Self.nameLevels) {
-            let className = Self.className(of: view)
-            guard let identifier = view.accessibilityIdentifier, Self.isStable(identifier) else {
+        for view in withContainers(element).prefix(nameLevels) {
+            let className = className(of: view)
+            guard let identifier = view.accessibilityIdentifier, isStable(identifier) else {
                 names.insert(className, at: 0)
                 continue
             }
             names.insert("\(className)#\(identifier)", at: 0)
             break
         }
-        return String(names.joined(separator: " > ").prefix(Self.maxNameLength))
+        return String(names.joined(separator: " > ").prefix(maxNameLength))
     }
 
-    /// The view controller of the screen the element is on.
-    var viewController: UIViewController? {
-        sequence(first: element as UIResponder) { $0.next }.first { $0 is UIViewController } as? UIViewController
+    /// The identity of the view controller an element is in, or nothing without one.
+    private static func screen(of element: UIView) -> String {
+        sequence(first: element as UIResponder) { $0.next }
+            .first { $0 is UIViewController }
+            .map { "\(ObjectIdentifier($0))" } ?? ""
     }
 
     /// A view and the views it is in, from the inside out.

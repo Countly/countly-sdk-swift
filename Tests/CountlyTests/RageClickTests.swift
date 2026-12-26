@@ -12,25 +12,28 @@ import XCTest
 import UIKit
 @testable import Countly
 
-/// A touch that reports what a test gives it.
+/// A touch that reports what a test gives it. As a real one, it has no view any more
+/// when it ends after the view left the window.
 private final class FakeTouch: UITouch {
     private let fakePhase: UITouch.Phase
     private let fakeTime: TimeInterval
     private let fakePoint: CGPoint
     private let fakeView: UIView
+    private let fakeWindow: UIWindow
 
-    init(_ phase: UITouch.Phase, on view: UIView, at point: CGPoint, time: TimeInterval) {
+    init(_ phase: UITouch.Phase, on view: UIView, in window: UIWindow, at point: CGPoint, time: TimeInterval) {
         fakePhase = phase
         fakeTime = time
         fakePoint = point
         fakeView = view
+        fakeWindow = window
         super.init()
     }
 
     override var phase: UITouch.Phase { fakePhase }
     override var timestamp: TimeInterval { fakeTime }
-    override var view: UIView? { fakeView }
-    override var window: UIWindow? { fakeView as? UIWindow ?? fakeView.window }
+    override var view: UIView? { fakePhase == .ended && !fakeView.isDescendant(of: fakeWindow) ? nil : fakeView }
+    override var window: UIWindow? { fakeWindow }
     override func location(in view: UIView?) -> CGPoint { fakePoint }
 }
 
@@ -308,6 +311,31 @@ final class RageClickTests: CountlyBaseTestCase {
         XCTAssertEqual(rageClicks(of: countly).count, 0)
     }
 
+    /// The application can replace the view under the finger before the finger goes up.
+    func testATapCountsForTheElementItStartedOn() {
+        let countly = rageClickInstance()
+        let container = UIView()
+        container.addSubview(button)
+        window.addSubview(container)
+        let tapWhileTheButtonLeaves = { [self] in
+            time += 0.1875
+            send(.began, button)
+            button.removeFromSuperview()
+            time += 0.0625
+            send(.ended, button)
+            container.addSubview(button)
+        }
+
+        (0..<4).forEach { _ in tapWhileTheButtonLeaves() }
+        let segmentations = rageClicks(of: countly).map { $0["segmentation"] as? [String: Any] }
+        XCTAssertEqual(segmentations.map { $0?["sel"] as? String }, ["UIButton#pay"])
+
+        container.accessibilityIdentifier = "cly_frustration_ignore"
+        time += 2
+        (0..<4).forEach { _ in tapWhileTheButtonLeaves() }
+        XCTAssertEqual(rageClicks(of: countly).count, 1)
+    }
+
     /// The keyboard and the content of this SDK are in windows above the normal level.
     func testWindowsAboveTheNormalLevelAreNotFollowed() {
         let countly = rageClickInstance()
@@ -319,12 +347,14 @@ final class RageClickTests: CountlyBaseTestCase {
     }
 
     /// Every event of an application goes through `sendEvent`, which runs code of the
-    /// SDK once an instance looks for rage clicks.
+    /// SDK once an instance looks for rage clicks. The code that was there before is not
+    /// always code of UIKit: the main thread checker of Xcode puts its own in front of it.
     func testTheEventsOfTheApplicationReachTheSDK() throws {
         rageClickInstance()
 
-        XCTAssertFalse(try binary(of: #selector(UIApplication.sendEvent(_:))).hasPrefix("UIKit"))
-        XCTAssertTrue(try binary(of: #selector(UIApplication.countlySendEvent(_:))).hasPrefix("UIKit"))
+        let sdk = URL(fileURLWithPath: String(cString: try XCTUnwrap(class_getImageName(TapTracker.self)))).lastPathComponent
+        XCTAssertEqual(try binary(of: #selector(UIApplication.sendEvent(_:))), sdk)
+        XCTAssertNotEqual(try binary(of: #selector(UIApplication.countlySendEvent(_:))), sdk)
     }
 }
 
@@ -356,7 +386,7 @@ private extension RageClickTests {
     }
 
     func touch(_ phase: UITouch.Phase, _ view: UIView, _ point: CGPoint) -> UITouch {
-        FakeTouch(phase, on: view, at: point, time: time)
+        FakeTouch(phase, on: view, in: window, at: point, time: time)
     }
 
     func follow(_ touches: [UITouch]) {

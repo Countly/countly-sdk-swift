@@ -18,7 +18,7 @@ import UIKit
 /// Only iOS has touches to follow. On the other platforms the module does nothing.
 final class ClicksModule: ModuleBase {
 
-    override class var moduleName: String { "Clicks" }
+    override static var moduleName: String { "Clicks" }
 
     #if os(iOS)
 
@@ -86,12 +86,11 @@ final class ClicksModule: ModuleBase {
             segmentation["view"] = viewName
         }
 
-        // An application that records no views has only its screens to tell one stay from the next.
-        let screen = tap.viewController.map { "\(ObjectIdentifier($0))" } ?? ""
         return Row(point: tap.point,
                    timestamp: Date().timeIntervalSince1970 - (ProcessInfo.processInfo.systemUptime - tap.time),
                    segmentation: segmentation,
-                   stay: views.currentViewID ?? screen)
+                   // An application that records no views has only its screens to tell one stay from the next.
+                   stay: views.currentViewID ?? tap.screen)
     }
 
     /// Records a row of taps as a rage click, at most 10 in one stay on a view.

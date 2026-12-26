@@ -12608,6 +12608,83 @@
           },
           {
             "kind": "Var",
+            "name": "enableRageClickTracking",
+            "printedName": "enableRageClickTracking",
+            "children": [
+              {
+                "kind": "TypeNominal",
+                "name": "Bool",
+                "printedName": "Swift.Bool",
+                "usr": "s:Sb"
+              }
+            ],
+            "declKind": "Var",
+            "usr": "c:@M@Countly@objc(cs)CountlyConfig(py)enableRageClickTracking",
+            "mangledName": "$s7Countly0A6ConfigC23enableRageClickTrackingSbvp",
+            "moduleName": "Countly",
+            "declAttributes": [
+              "HasInitialValue",
+              "Final",
+              "HasStorage",
+              "ObjC"
+            ],
+            "hasStorage": true,
+            "accessors": [
+              {
+                "kind": "Accessor",
+                "name": "Get",
+                "printedName": "Get()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Bool",
+                    "printedName": "Swift.Bool",
+                    "usr": "s:Sb"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "c:@M@Countly@objc(cs)CountlyConfig(im)enableRageClickTracking",
+                "mangledName": "$s7Countly0A6ConfigC23enableRageClickTrackingSbvg",
+                "moduleName": "Countly",
+                "implicit": true,
+                "declAttributes": [
+                  "Final",
+                  "ObjC"
+                ],
+                "accessorKind": "get"
+              },
+              {
+                "kind": "Accessor",
+                "name": "Set",
+                "printedName": "Set()",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Void",
+                    "printedName": "()"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Bool",
+                    "printedName": "Swift.Bool",
+                    "usr": "s:Sb"
+                  }
+                ],
+                "declKind": "Accessor",
+                "usr": "c:@M@Countly@objc(cs)CountlyConfig(im)setEnableRageClickTracking:",
+                "mangledName": "$s7Countly0A6ConfigC23enableRageClickTrackingSbvs",
+                "moduleName": "Countly",
+                "implicit": true,
+                "declAttributes": [
+                  "Final",
+                  "ObjC"
+                ],
+                "accessorKind": "set"
+              }
+            ]
+          },
+          {
+            "kind": "Var",
             "name": "disableHealthCheck",
             "printedName": "disableHealthCheck",
             "children": [
@@ -18964,6 +19041,46 @@
             "declKind": "EnumElement",
             "usr": "c:@M@Countly@E@ConsentFeature@ConsentFeatureStarRating",
             "mangledName": "$s7Countly14ConsentFeatureO10starRatingyA2CmF",
+            "moduleName": "Countly",
+            "declAttributes": [
+              "ObjC"
+            ]
+          },
+          {
+            "kind": "Var",
+            "name": "clicks",
+            "printedName": "clicks",
+            "children": [
+              {
+                "kind": "TypeFunc",
+                "name": "Function",
+                "printedName": "(Countly.ConsentFeature.Type) -> Countly.ConsentFeature",
+                "children": [
+                  {
+                    "kind": "TypeNominal",
+                    "name": "ConsentFeature",
+                    "printedName": "Countly.ConsentFeature",
+                    "usr": "c:@M@Countly@E@ConsentFeature"
+                  },
+                  {
+                    "kind": "TypeNominal",
+                    "name": "Metatype",
+                    "printedName": "Countly.ConsentFeature.Type",
+                    "children": [
+                      {
+                        "kind": "TypeNominal",
+                        "name": "ConsentFeature",
+                        "printedName": "Countly.ConsentFeature",
+                        "usr": "c:@M@Countly@E@ConsentFeature"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "declKind": "EnumElement",
+            "usr": "c:@M@Countly@E@ConsentFeature@ConsentFeatureClicks",
+            "mangledName": "$s7Countly14ConsentFeatureO6clicksyA2CmF",
             "moduleName": "Countly",
             "declAttributes": [
               "ObjC"
