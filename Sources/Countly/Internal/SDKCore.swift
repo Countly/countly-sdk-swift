@@ -195,6 +195,7 @@ final class ModuleRegistry {
     let content: ContentModule
     let push: PushModule
     let connectionTest: ConnectionTestModule
+    let clicks: ClicksModule
 
     init(consent: ConsentModule,
          deviceID: DeviceIDModule,
@@ -209,7 +210,8 @@ final class ModuleRegistry {
          feedback: FeedbackModule,
          content: ContentModule,
          push: PushModule,
-         connectionTest: ConnectionTestModule) {
+         connectionTest: ConnectionTestModule,
+         clicks: ClicksModule) {
         self.consent = consent
         self.deviceID = deviceID
         self.events = events
@@ -224,12 +226,13 @@ final class ModuleRegistry {
         self.content = content
         self.push = push
         self.connectionTest = connectionTest
+        self.clicks = clicks
     }
 
     /// Every module, for operations that fan out over all of them.
     var all: [ModuleBase] {
         [consent, deviceID, events, sessions, views, userProfile, location,
-         crashes, remoteConfig, attribution, feedback, content, push, connectionTest]
+         crashes, remoteConfig, attribution, feedback, content, push, connectionTest, clicks]
     }
 }
 

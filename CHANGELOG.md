@@ -7,6 +7,7 @@
 * ! Minor breaking change ! The "enter content zone" setting of the SDK behavior settings now only decides whether the SDK enters the content zone at start:
   * The settings stored at start decide; on a first start the first settings answer decides, and the end of temporary device ID mode counts as the start.
   * A later change of the setting takes effect at the next start, and turning it off no longer stops a content zone that the application entered.
+* ! Minor breaking change ! "ConsentFeature" has a new case, "clicks". A "switch" that lists every case and has no "default" needs it too.
 
 * Added content triggers. When the application records something that starts a journey or a campaign with content, the SDK sends the queued requests and asks for that content right away, instead of waiting for the content zone timer:
   * The triggers are events, the start or the end of a view, a new session, a user property, a recorded exception and a consent change.
@@ -17,6 +18,10 @@
   * Uploads each dSYM under the platform it was built for, read from the dSYM itself
   * Never fails the build unless "COUNTLY_DSYM_STRICT" is set to 1, and does not upload a dSYM it could not read in full
 * Added the "enableRequestCompression" config property. Request bodies between 1 KB and 1 MB are then sent gzip-compressed, once the server's SDK behavior settings answer says it reads them.
+* Added the "enableRageClickTracking" config property. On iOS, the SDK then records 4 quick taps on one spot of the screen as a rage click:
+  * It is off by default, and needs the "clicks" consent when consent is required.
+  * "disableSwizzling" turns it off, because the SDK sees the taps by swizzling "sendEvent" of the application.
+  * Update the Countly server first, as an older server from 26.01 on lists a view named "[CLY]_action" for these taps.
 
 * Mitigated an issue where a journey trigger event or view whose key or name is longer than the key length limit never matched, because the SDK compared it after cutting it to the limit.
 * Mitigated an issue where the SDK had no privacy manifest, so App Store Connect refused an app that did not itself declare the SDK's use of user defaults, disk space and system boot time. The new manifest also declares the crash, performance, device ID and diagnostic data the SDK collects.

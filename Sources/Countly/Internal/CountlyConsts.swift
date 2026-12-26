@@ -132,6 +132,8 @@ enum ReservedEventKey {
     static let contentShown = "[CLY]_content_shown"
     /// Recorded by a content page when the user interacts with its content.
     static let contentInteracted = "[CLY]_content_interacted"
+    /// Something the user did on a screen: a rage click.
+    static let action = "[CLY]_action"
 
     /// The feature each reserved event belongs to. The event answers to that
     /// feature's consent, and so does a gathered log line quoting its key. A
@@ -145,6 +147,7 @@ enum ReservedEventKey {
         pushAction: .pushNotifications,
         contentShown: .content,
         contentInteracted: .content,
+        action: .clicks,
     ]
 
     static let all = Set(owningFeature.keys)
