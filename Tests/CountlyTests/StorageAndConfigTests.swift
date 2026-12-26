@@ -296,6 +296,7 @@ final class StorageAndConfigTests: CountlyBaseTestCase {
         original.requiresConsent = true
         original.consents = [.events]
         original.enableAllConsents = true
+        original.enableTempConsentMode = true
         original.pushTestMode = .development
         original.sendPushTokenAlways = true
         original.disableAutomaticPushHandling = true
@@ -368,7 +369,7 @@ final class StorageAndConfigTests: CountlyBaseTestCase {
 
         let copy = original.snapshot()
 
-        XCTAssertEqual(Mirror(reflecting: original).children.count, 68)
+        XCTAssertEqual(Mirror(reflecting: original).children.count, 69)
         XCTAssertEqual(Mirror(reflecting: original.sdkInternalLimits).children.count, 7)
         XCTAssertEqual(Mirror(reflecting: original.crashes).children.count, 1)
         XCTAssertEqual(Mirror(reflecting: original.content).children.count, 12)

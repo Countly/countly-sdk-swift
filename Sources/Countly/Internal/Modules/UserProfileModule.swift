@@ -155,6 +155,8 @@ final class UserProfileModule: ModuleBase {
     /// with a warning. A new value for a key replaces a pending value, and a key
     /// with a pending modifier has that saved first.
     func setProperties(_ data: [String: Any]) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         guard !data.isEmpty else {
             warnIgnored("setProperties", "the call is ignored as no data was provided")
             return
@@ -217,6 +219,8 @@ final class UserProfileModule: ModuleBase {
     /// Separate from `setProperty` because it stages the value without flushing
     /// pending events, which is what a caller batching many properties wants.
     func setCustomProperty(_ key: String, value: Any?) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("setCustomProperty", "custom user property will be set, key: [\(key)], valueProvided: [\(value != nil)]")
 
         guard let value, !(value is NSNull), !key.isEmpty else {
@@ -245,6 +249,8 @@ final class UserProfileModule: ModuleBase {
 
     /// Clears a custom property on the server.
     func unsetCustomProperty(_ key: String) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("unsetCustomProperty", "custom user property will be unset, key: [\(key)]")
         guard hasConsent("unsetCustomProperty") else { return }
 
@@ -314,6 +320,8 @@ final class UserProfileModule: ModuleBase {
     /// the key, another modifier or a value, is saved first, since the server
     /// cannot apply two of them to one property in one request.
     private func modify(_ modifier: UserPropertyModifier, key: String, value: Any) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("modify", "user property modifier will be applied, modifier: [\(modifier.rawValue)], key: [\(key)]")
 
         guard !key.isEmpty, !(value is NSNull) else {
@@ -439,6 +447,8 @@ final class UserProfileModule: ModuleBase {
     ///   still have to be sent by someone.
     @discardableResult
     func save() -> Bool {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("save", "user details will be saved")
 
         guard core.hasStarted else {

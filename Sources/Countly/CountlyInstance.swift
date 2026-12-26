@@ -222,7 +222,13 @@ public final class CountlyInstance: NSObject {
 
         core.healthTracker.transport = network
         core.healthTracker.consentChecker = { [weak core] feature in
-            core?.modules.consent.hasConsent(for: feature) ?? true
+            core?.modules.consent.isConsentGiven(for: feature) ?? true
+        }
+        core.healthTracker.waitsForDecision = { [weak core] in
+            core?.modules.consent.holdsBack(.healthCheck) ?? false
+        }
+        core.serverConfig.waitsForDecision = { [weak core] in
+            core?.modules.consent.holdsBack(.behaviorSettings) ?? false
         }
         core.serverConfig.transport = network
         core.serverConfig.delegate = self
@@ -253,7 +259,7 @@ public final class CountlyInstance: NSObject {
         core.serverConfig.retrieveFromStorage(config: config)
         core.refreshLimits()
 
-        modules.consent.requiresConsent = config.requiresConsent
+        modules.consent.applyInitialConfig()
 
         logger.i(Self.module, "start", "initializing, appKey: [\(config.appKey)], serverUrl: [\(config.normalizedHost)], instanceName: [\(name)], sdkName: [\(core.sdkName)], sdkVersion: [\(core.sdkVersion)], sdkIdentityOverridden: [\(core.sdkName != SDKIdentity.name || core.sdkVersion != SDKIdentity.version)], device: [\(DeviceMetrics.device)], osName: [\(DeviceMetrics.osName ?? "")], osVersion: [\(DeviceMetrics.osVersion ?? "")]")
 
@@ -275,6 +281,9 @@ public final class CountlyInstance: NSObject {
         core.requestQueueStore.storedRequestsLimit = config.storedRequestsLimit
         core.requestQueueStore.requestDropAgeHours = config.requestDropAgeHours
         core.requestQueueStore.isGradualCleanerEnabled = !config.disableGradualRequestCleaner
+
+        // Before anything of this run is recorded, and with the device ID and the limits in place.
+        modules.consent.holdRecordingsIfUndecided()
 
         core.network.addCustomNetworkRequestHeaders(config.customNetworkRequestHeaders)
 
@@ -342,7 +351,7 @@ public final class CountlyInstance: NSObject {
             modules.consent.giveAllConsents()
         } else if !config.consents.isEmpty {
             modules.consent.giveConsent(for: config.consents)
-        } else if config.requiresConsent {
+        } else if modules.consent.requiresConsent {
             modules.consent.sendConsents()
         }
 
@@ -497,6 +506,9 @@ public final class CountlyInstance: NSObject {
             return
         }
 
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
+
         core.logger.i(Self.module, "setNewAppKey", "the app key is being changed, appKey: [\(appKey)], previousAppKey: [\(core.config.appKey)], queuedRequestCount: [\(core.requestQueueStore.count)]")
 
         let modules = core.modules!
@@ -546,6 +558,9 @@ public final class CountlyInstance: NSObject {
     public func recordMetrics(_ metricsOverride: [String: String]? = nil) {
         guard let core = requireCore() else { return }
 
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
+
         core.logger.i(Self.module, "recordMetrics", "recording metrics, overrideMetricCount: [\(metricsOverride?.count ?? 0)]")
 
         guard core.modules.consent.hasConsent(for: .metrics) else {
@@ -581,6 +596,9 @@ public final class CountlyInstance: NSObject {
             core.logger.w(Self.module, "addDirectRequest", "omitting the call, the provided parameters are nil or empty")
             return
         }
+
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
 
         guard core.modules.consent.hasAnyConsent else {
             core.logger.d(Self.module, "addDirectRequest", "the direct request is not queued, reason: no consent is given for any feature")
@@ -741,7 +759,8 @@ extension CountlyInstance: ServerConfigDelegate {
 
         // During init the requirement is only recorded: nothing runs yet that a
         // change would have to start or stop, and init sends the consent state itself.
-        if core.hasFinishedInit {
+        // For a user who has not decided yet, what init recorded before goes out first.
+        if core.hasFinishedInit || core.modules.consent.needsDecisionOnceRequired {
             let required = core.config.requiresConsent
             // The change starts and stops views, push and content, which belong to the main thread.
             onMainThread {
