@@ -147,6 +147,10 @@ final class ConnectionTestModule: ModuleBase {
         return halted
     }
 
+    /// Whether the user has not decided about the consent, so nothing may be sent and
+    /// a report would only wait.
+    private var isHeldBack: Bool { core.modules.consent.isUndecided }
+
     override func halt(clearStorage: Bool) {
         stateLock.lock()
         halted = true
@@ -259,6 +263,11 @@ final class ConnectionTestModule: ModuleBase {
             return
         }
 
+        guard !isHeldBack else {
+            logD("startBattery", "the user has not decided about the consent, the armed connection test is ignored")
+            return
+        }
+
         let mergesAtArming = mergesAtArming ?? core.modules.deviceID.mergeCount
 
         guard mayProbeNow(assumingForeground: assumingForeground) else {
@@ -304,6 +313,11 @@ final class ConnectionTestModule: ModuleBase {
             return
         }
 
+        guard !isHeldBack else {
+            logD("runBatteryAndReport", "the server started to require consent during the battery and the user has not decided, the report is dropped")
+            return
+        }
+
         stateLock.lock()
         let wasInterrupted = interrupted
         interrupted = false
@@ -336,7 +350,7 @@ final class ConnectionTestModule: ModuleBase {
 
         var results: [ResultRow] = []
         for row in Self.rows {
-            if isHalted { break }
+            if isHalted || isHeldBack { break }
 
             if row.paths.isEmpty {
                 if serverConfigLatencyMs >= 0 {

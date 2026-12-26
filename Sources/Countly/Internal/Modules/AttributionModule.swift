@@ -51,6 +51,8 @@ final class AttributionModule: ModuleBase {
 
     /// Reports a campaign the user came from.
     func recordDirectAttribution(campaignType: String, campaignData: String) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("recordDirectAttribution", "recording direct attribution, campaignType: [\(campaignType)], campaignDataLength: [\(campaignData.count)]")
         logV("recordDirectAttribution", "direct attribution campaign data detail, campaignData: [\(campaignData)]")
 
@@ -102,6 +104,8 @@ final class AttributionModule: ModuleBase {
 
     /// Reports advertising identifiers the host application supplied.
     func recordIndirectAttribution(_ attribution: [String: String]) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("recordIndirectAttribution", "recording indirect attribution, keys: [\(attribution.keys.sorted().joined(separator: ", "))], count: [\(attribution.count)]")
         logV("recordIndirectAttribution", "indirect attribution parameter detail, attribution: [\(attribution)]")
 
@@ -142,6 +146,11 @@ final class AttributionModule: ModuleBase {
             return
         }
         sendIndirectAttribution()
+    }
+
+    /// Drops the stored identifiers.
+    func forgetIndirectAttribution() {
+        indirectAttribution = nil
     }
 
     // MARK: - Wire

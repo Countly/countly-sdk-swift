@@ -148,6 +148,23 @@ public final class CountlyConfig: NSObject {
     /// Grants consent for every feature at init time. Overrides `consents`.
     public var enableAllConsents: Bool = false
 
+    /// Records from the start and keeps everything in memory until the user gives
+    /// or removes the consent for all features.
+    ///
+    /// Until then the SDK records as with consent, but stores nothing and sends
+    /// nothing. ``ConsentAPI/giveAllConsents()`` stores and sends what was
+    /// recorded, ``ConsentAPI/cancelAllConsents()`` deletes it. Remote config,
+    /// content, feedback and push notifications wait for the consent.
+    ///
+    /// The decision is not stored, so give or remove the consent right after every
+    /// start, before you change the device ID. After a device ID change without
+    /// merge, the next user has not decided yet.
+    ///
+    /// Has an effect only while consent is required. With this option consent is
+    /// given and removed for all features at once only: a call or a list that names
+    /// some of them is ignored with a warning.
+    public var enableTempConsentMode: Bool = false
+
     // MARK: - Push notifications
 
     /// APNs environment the push token belongs to. Leave `nil` for App Store
@@ -595,6 +612,7 @@ public final class CountlyConfig: NSObject {
         copy.requiresConsent = requiresConsent
         copy.consents = consents
         copy.enableAllConsents = enableAllConsents
+        copy.enableTempConsentMode = enableTempConsentMode
 
         copy.pushTestMode = pushTestMode
         copy.sendPushTokenAlways = sendPushTokenAlways

@@ -3,6 +3,7 @@
 * Added content triggers. While the content zone is entered, an event, view, session, user property, recorded exception or consent change that starts a journey or campaign with content now requests that content immediately. Turn them off with "disableAutoContentTriggers".
 * Added the "countly_dsym_uploader.sh" script for uploading dSYM files to the server from a build phase or CI, so crash reports can be symbolicated.
 * Added the "enableRequestCompression" config property for sending requests gzip-compressed to servers that support it.
+* Added the "enableTempConsentMode" config property, to record in memory until the user gives or removes the consent for all features.
 * Improved journey triggers set in SDK behavior settings. Their events and views now request content immediately, the same way as content triggers.
 
 * Mitigated an issue where the "enter content zone" SDK behavior setting could exit a content zone the app entered. The setting now applies only when the SDK starts.

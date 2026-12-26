@@ -290,6 +290,10 @@ final class ServerConfig {
     /// Performs the fetch. Weak for the same reason.
     weak var transport: ServerConfigTransport?
 
+    /// Answers whether a fetch has to wait for the user's decision about the consent,
+    /// after which it is made again. Set once the modules exist.
+    var waitsForDecision: (() -> Bool)?
+
     /// Receives the `lg` directive of every live response, and the decision that
     /// no response can arrive this run. Weak: the core owns it.
     weak var logGatherer: LogGatherer?
@@ -432,6 +436,11 @@ final class ServerConfig {
             return
         }
 
+        guard !(waitsForDecision?() ?? false) else {
+            logger?.d(Self.module, "fetch", "the fetch waits until the user decides about the consent")
+            return
+        }
+
         lastFetchTimestamp = Int64(Date().timeIntervalSince1970 * 1000)
         scheduleRefreshTimerIfNeeded(config: config)
 
@@ -502,9 +511,18 @@ final class ServerConfig {
             if connectionTestArmed {
                 // A merge cancels the armed run on the server; a report under the old ID would only recreate that user.
                 if self.transport?.deviceIDMergeCount == mergesAtRequest {
-                    self.connectionTest?.startBattery(serverConfigLatencyMs: fetchLatencyMs,
-                                                      armedFor: requestedIdentity,
-                                                      mergesAtArming: mergesAtRequest)
+                    let startBattery = { [weak self] in
+                        guard let self else { return }
+                        self.connectionTest?.startBattery(serverConfigLatencyMs: fetchLatencyMs,
+                                                          armedFor: requestedIdentity,
+                                                          mergesAtArming: mergesAtRequest)
+                    }
+                    // A consent requirement of the same answer is applied on the main thread, and can hold the test back.
+                    if config.enableTempConsentMode {
+                        onMainThread(startBattery)
+                    } else {
+                        startBattery()
+                    }
                 } else {
                     self.logger?.d(Self.module, "fetch", "the device ID was changed with merge since the request, the connection test armed for it is skipped")
                 }
