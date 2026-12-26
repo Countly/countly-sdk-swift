@@ -22,7 +22,7 @@ final class KeyValueStore {
 
     private static let module = "KeyValueStore"
 
-    /// Guards `isClosed` and nothing else. Never held across a `UserDefaults`
+    /// Guards the two flags below and nothing else. Never held across a `UserDefaults`
     /// call: those post their change notification synchronously on the writing
     /// thread, and an observer waiting on another thread would then deadlock
     /// against a write or an erasure on that thread.
@@ -33,6 +33,28 @@ final class KeyValueStore {
     /// completion that was still in flight, and would overwrite what the next
     /// start reads or put back what was erased.
     private var isClosed = false
+
+    private var _holdsRecordings = false
+
+    /// The keys that carry something recorded.
+    private static let recordingKeys: Set<String> = [
+        PersistencyKey.recordedEvents, PersistencyKey.healthCheckState, PersistencyKey.contentTriggerGaps
+    ]
+
+    /// Whether writes of something recorded are dropped, while it stays in memory
+    /// until the user decides about the consent.
+    var holdsRecordings: Bool {
+        get {
+            closeLock.lock()
+            defer { closeLock.unlock() }
+            return _holdsRecordings
+        }
+        set {
+            closeLock.lock()
+            _holdsRecordings = newValue
+            closeLock.unlock()
+        }
+    }
 
     init(namespace: StorageNamespace, defaults: UserDefaults = .standard, logger: Logger?) {
         self.namespace = namespace
@@ -232,6 +254,10 @@ final class KeyValueStore {
     /// - Returns: Whether the value was kept.
     private func write(_ value: Any?, _ key: String, function: String) -> Bool {
         let namespacedKey = namespace.key(key)
+        guard !(holdsRecordings && Self.recordingKeys.contains(key)) else {
+            logger?.d(Self.module, function, "the write is dropped, what is recorded stays in memory until the user decides about the consent, key: [\(key)]")
+            return false
+        }
         guard !closed else {
             logger?.d(Self.module, function, "the write is dropped, the store is closed by a halt, key: [\(key)]")
             return false

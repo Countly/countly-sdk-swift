@@ -99,6 +99,8 @@ final class LocationModule: ModuleBase {
                         city: String?,
                         isoCountryCode: String?,
                         ipAddress: String?) {
+        core.recordingLock.lock()
+        defer { core.recordingLock.unlock() }
         logI("recordLocation", "location recording requested, coordinateProvided: [\(Self.isGiven(coordinate))], cityProvided: [\(!(city ?? "").isEmpty)], countryCodeProvided: [\(!(isoCountryCode ?? "").isEmpty)], IPProvided: [\(!(ipAddress ?? "").isEmpty)]")
 
         guard core.modules.consent.hasConsent(for: .location) else {

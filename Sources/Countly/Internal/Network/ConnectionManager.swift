@@ -211,6 +211,10 @@ final class ConnectionManager: NSObject {
         // device offline for days can hold a thousand of them, and one stack frame
         // each overflows a secondary thread's stack.
         var droppedForAge = 0
+        // Asked before the head is read. Asked later, this thread would wait for a
+        // request that is just being added, and the call that is to send it would find
+        // the queue still busy.
+        let areRequestsHeld = core.requestQueueStore.heldCount > 0
         var next = core.requestQueueStore.headEntry
         while let expired = next, core.requestQueueStore.isOldRequest(expired.request) {
             core.logger.w(Self.module, "proceedOnQueue", "dropping the request at the head of the queue, reason: request age exceeded the configured drop age, requestDropAgeHours: [\(core.requestQueueStore.requestDropAgeHours)], requestSize: [\(expired.request.count)], queuedRequestCount: [\(core.requestQueueStore.count)]")
@@ -224,7 +228,7 @@ final class ConnectionManager: NSObject {
         }
 
         guard let head = next else {
-            finishDrain()
+            finishDrain(areRequestsHeld: areRequestsHeld)
             return
         }
 
@@ -245,11 +249,17 @@ final class ConnectionManager: NSObject {
         send(head: head)
     }
 
-    private func finishDrain() {
+    /// Ends the processing of a queue that is empty now, and runs the queue flush runnables.
+    ///
+    /// - Parameter areRequestsHeld: whether requests wait in memory for the decision
+    ///   about the consent. The runnables wait with them.
+    private func finishDrain(areRequestsHeld: Bool) {
         let elapsed = drainStartTime.map { -$0.timeIntervalSinceNow } ?? 0
         core.logger.d(Self.module, "proceedOnQueue", "request queue is empty, all requests are processed, totalTimeTaken: [\(elapsed.logSeconds)]")
 
-        if !hasAnyRequestFailed {
+        if areRequestsHeld {
+            core.logger.d(Self.module, "proceedOnQueue", "requests wait in memory until the user decides about the consent, queue flush runnables wait with them")
+        } else if !hasAnyRequestFailed {
             var runnables: [() -> Void] = []
             callbackQueue.sync {
                 if !queueFlushRunnables.isEmpty {
