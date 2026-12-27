@@ -97,6 +97,126 @@ final class RequestScenarioTests: CountlyBaseTestCase {
         }
     }
 
+    func testUserChange() throws {
+        try assertRequests("user-change") { countly, settle in
+            // A behavior settings answer that lands after the ID change makes the SDK fetch again, so it has to land first.
+            settle()
+            countly.sessions.beginSession()
+            _ = countly.views.startView("Home")
+            countly.events.startEvent("timed")
+            settle()
+            countly.crashes.addCrashBreadcrumb("step of the old user")
+            countly.userProfile.setProperty("color", value: "red")
+            countly.deviceID.changeWithoutMerge("parity-device-002")
+            countly.events.endEvent("timed")
+            countly.events.recordEvent("of_new_user")
+            countly.userProfile.setProperty("size", value: 1)
+            countly.userProfile.save()
+            countly.crashes.recordError(NSError(domain: "OfTheNewUser", code: 1, userInfo: [NSLocalizedDescriptionKey: "of the new user"]), isFatal: false)
+            countly.sessions.endSession()
+        }
+    }
+
+    func testUserProperties() throws {
+        try assertRequests("user-properties") { countly, _ in
+            let user = countly.userProfile
+            user.setProperty("plan", value: "free")
+            user.setProperty("plan", value: "pro")
+            user.increment("visits")
+            user.incrementBy("visits", value: 2)
+            user.multiply("factor", value: 2)
+            user.multiply("factor", value: 3)
+            for value in [5.0, 9, 7] { user.max("highest", value: value) }
+            for value in [5.0, 2, 3] { user.min("lowest", value: value) }
+            user.setOnce("first", value: "a")
+            user.setOnce("first", value: "b")
+            user.push("colors", value: "red")
+            user.push("colors", value: "blue")
+            user.pushUnique("tags", value: "new")
+            user.pushUnique("tags", value: "paid")
+            user.pull("sizes", value: "small")
+            user.pull("sizes", value: "large")
+            user.setProperty("city", value: "")
+            user.setProperty("nothing", value: nil)
+            user.setProperty("broken", value: Double.nan)
+            user.save()
+            user.save()
+            user.setProperty("score", value: 1)
+            user.increment("score")
+            user.setProperty("score", value: 5)
+            user.save()
+        }
+    }
+
+    func testSecondSession() throws {
+        try assertRequests("second-session") { countly, _ in
+            countly.sessions.beginSession()
+            _ = countly.views.startView("First")
+            countly.sessions.endSession()
+            countly.sessions.beginSession()
+            _ = countly.views.startView("Second")
+            _ = countly.views.startView("Third")
+            countly.sessions.endSession()
+        }
+    }
+
+    func testTwoCrashes() throws {
+        try assertRequests("two-crashes") { countly, _ in
+            countly.crashes.addCrashBreadcrumb("step one")
+            countly.crashes.recordError(NSError(domain: "FirstCrash", code: 1, userInfo: [NSLocalizedDescriptionKey: "first crash"]), isFatal: false, stackTrace: nil, segmentation: ["tier": "gold"])
+            countly.crashes.addCrashBreadcrumb("step two")
+            countly.crashes.recordError(NSError(domain: "SecondCrash", code: 1, userInfo: [NSLocalizedDescriptionKey: "second crash"]), isFatal: false)
+        }
+    }
+
+    func testConsentRemoved() throws {
+        try assertRequests("consent-removed", adjust: { $0.requiresConsent = true }) { countly, settle in
+            let features: [ConsentFeature] = [.userDetails, .events, .viewTracking, .crashReporting]
+            countly.crashes.addCrashBreadcrumb("before the consent")
+            countly.userProfile.setProperty("early", value: 1)
+            _ = countly.views.startView("Early")
+            countly.events.startEvent("early")
+            settle()
+            countly.consent.giveConsent(for: .sessions)
+            countly.consent.giveConsent(for: features)
+            countly.events.endEvent("early")
+            countly.sessions.beginSession()
+            _ = countly.views.startView("Home")
+            countly.events.startEvent("timed")
+            countly.crashes.addCrashBreadcrumb("with the consent")
+            settle()
+            countly.userProfile.setProperty("late", value: 1)
+            countly.consent.cancelConsent(for: .userDetails)
+            countly.consent.cancelConsent(for: features)
+            _ = countly.views.startView("After")
+            countly.events.endEvent("timed")
+            countly.userProfile.save()
+            settle()
+            countly.consent.giveConsent(for: features)
+            countly.events.recordEvent("after_all")
+            countly.events.endEvent("timed")
+            countly.userProfile.save()
+            countly.crashes.recordError(NSError(domain: "AfterAll", code: 1, userInfo: [NSLocalizedDescriptionKey: "after all"]), isFatal: false)
+            countly.sessions.endSession()
+        }
+    }
+
+    func testLimits() throws {
+        try assertRequests("limits", adjust: { config in
+            config.sdkInternalLimits.maxKeyLength = 10
+            config.sdkInternalLimits.maxValueSize = 20
+            config.sdkInternalLimits.maxSegmentationValues = 5
+        }) { countly, _ in
+            countly.events.recordEvent("special", segmentation: ["quotes": "a'\"b\\c", "signs": "a&b=c+d%20e", "lines": "a\nb", "time": "2026-01-02T03:04Z", "emoji": "\u{1F600}"])
+            countly.events.recordEvent("a_long_key_of_an_event", segmentation: ["a_long_name_of_a_value": "a text of 20 letters and more"])
+            countly.events.recordEvent("many", segmentation: ["s1": 1, "s2": 2, "s3": 3, "s4": 4, "s5": 5, "s6": 6, "s7": 7])
+            countly.events.recordEvent("partly", segmentation: ["good": "yes", "nothing": NSNull(), "broken": Double.nan])
+            countly.events.recordEvent("negative", count: -2, sum: -1.5, duration: -3)
+            countly.events.recordEvent("zero", count: 0)
+            countly.events.recordEvent("")
+        }
+    }
+
     // MARK: - Scenario runner
 
     /// The event segmentation of the parity scenario, with one value of every type.
@@ -264,7 +384,9 @@ final class RequestScenarioTests: CountlyBaseTestCase {
             }
         }
         if key == "crash", let object = parsed as? [String: Any] {
-            return masked(object.filter { !hardwareDependentCrashFields.contains($0.key) }, maskedCrashFields)
+            // the ID of the current view is new in every run, and empty without a view
+            let fields = object["_cvid"] as? String == "" ? maskedCrashFields : maskedCrashFields.union(["_cvid"])
+            return masked(object.filter { !hardwareDependentCrashFields.contains($0.key) }, fields)
         }
         return parsed
     }

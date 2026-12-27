@@ -1,0 +1,298 @@
+[
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "begin_session" : "1",
+      "device_id" : "parity-device-001",
+      "dow" : "<masked>",
+      "hour" : "<masked>",
+      "metrics" : {
+        "_app_version" : "<masked>",
+        "_density" : "<masked>",
+        "_device" : "<masked>",
+        "_device_type" : "<masked>",
+        "_locale" : "<masked>",
+        "_manufacturer" : "<masked>",
+        "_os" : "<masked>",
+        "_os_version" : "<masked>"
+      },
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>"
+    },
+    "path" : "/i"
+  },
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "device_id" : "parity-device-001",
+      "dow" : "<masked>",
+      "events" : [
+        {
+          "count" : 1,
+          "dow" : "<masked>",
+          "dur" : "<masked>",
+          "hour" : "<masked>",
+          "id" : "<masked>",
+          "key" : "[CLY]_view",
+          "pvid" : "<masked>",
+          "segmentation" : {
+            "name" : "Home",
+            "segment" : "iOS",
+            "start" : 1,
+            "visit" : 1
+          },
+          "sum" : 0,
+          "timestamp" : "<masked>"
+        }
+      ],
+      "hour" : "<masked>",
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>"
+    },
+    "path" : "/i"
+  },
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "device_id" : "parity-device-001",
+      "dow" : "<masked>",
+      "hour" : "<masked>",
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>",
+      "user_details" : {
+        "custom" : {
+          "color" : "red"
+        }
+      }
+    },
+    "path" : "/i"
+  },
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "device_id" : "parity-device-001",
+      "dow" : "<masked>",
+      "events" : [
+        {
+          "count" : 1,
+          "dow" : "<masked>",
+          "dur" : "<masked>",
+          "hour" : "<masked>",
+          "id" : "<masked>",
+          "key" : "[CLY]_view",
+          "pvid" : "<masked>",
+          "segmentation" : {
+            "name" : "Home",
+            "segment" : "iOS"
+          },
+          "sum" : 0,
+          "timestamp" : "<masked>"
+        }
+      ],
+      "hour" : "<masked>",
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>"
+    },
+    "path" : "/i"
+  },
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "device_id" : "parity-device-002",
+      "dow" : "<masked>",
+      "events" : [
+        {
+          "count" : 1,
+          "cvid" : "<masked>",
+          "dow" : "<masked>",
+          "dur" : 0,
+          "hour" : "<masked>",
+          "id" : "<masked>",
+          "key" : "of_new_user",
+          "peid" : "<masked>",
+          "sum" : 0,
+          "timestamp" : "<masked>"
+        }
+      ],
+      "hour" : "<masked>",
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>"
+    },
+    "path" : "/i"
+  },
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "device_id" : "parity-device-002",
+      "dow" : "<masked>",
+      "hour" : "<masked>",
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>",
+      "user_details" : {
+        "custom" : {
+          "size" : 1
+        }
+      }
+    },
+    "path" : "/i"
+  },
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "crash" : {
+        "_app_build" : "<masked>",
+        "_app_version" : "<masked>",
+        "_architecture" : "arm64",
+        "_background" : "<masked>",
+        "_binary_images" : "<masked>",
+        "_build_uuid" : "<masked>",
+        "_cpu" : "<masked>",
+        "_cvid" : "",
+        "_device" : "<masked>",
+        "_disk_current" : "<masked>",
+        "_disk_total" : "<masked>",
+        "_error" : "<masked>",
+        "_executable_name" : "<masked>",
+        "_logs" : "step of the old user",
+        "_manufacture" : "Apple",
+        "_name" : "Error Domain=OfTheNewUser Code=1 \"of the new user\" UserInfo={NSLocalizedDescription=of the new user}",
+        "_nonfatal" : true,
+        "_ob" : 0,
+        "_online" : "<masked>",
+        "_orientation" : "<masked>",
+        "_os" : "<masked>",
+        "_os_version" : "<masked>",
+        "_ram_current" : "<masked>",
+        "_ram_total" : "<masked>",
+        "_root" : "<masked>",
+        "_run" : "<masked>",
+        "_type" : "OfTheNewUser",
+        "_view" : ""
+      },
+      "device_id" : "parity-device-002",
+      "dow" : "<masked>",
+      "hour" : "<masked>",
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>"
+    },
+    "path" : "/i"
+  },
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "device_id" : "parity-device-002",
+      "dow" : "<masked>",
+      "end_session" : "1",
+      "hour" : "<masked>",
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "session_duration" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>"
+    },
+    "path" : "/i"
+  },
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "device_id" : "parity-device-001",
+      "dow" : "<masked>",
+      "hc" : {
+        "bom" : "<masked>",
+        "cbom" : "<masked>",
+        "el" : "<masked>",
+        "em" : "<masked>",
+        "fu" : "<masked>",
+        "lc" : "<masked>",
+        "sc" : "<masked>",
+        "wl" : "<masked>"
+      },
+      "hour" : "<masked>",
+      "metrics" : {
+        "_app_version" : "<masked>"
+      },
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>"
+    },
+    "path" : "/i"
+  },
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "device_id" : "parity-device-001",
+      "dow" : "<masked>",
+      "hour" : "<masked>",
+      "jt" : "1",
+      "method" : "sc",
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>"
+    },
+    "path" : "/o/sdk"
+  },
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "device_id" : "parity-device-002",
+      "dow" : "<masked>",
+      "hour" : "<masked>",
+      "jt" : "1",
+      "method" : "sc",
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>"
+    },
+    "path" : "/o/sdk"
+  }
+]
