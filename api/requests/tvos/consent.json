@@ -5,6 +5,7 @@
       "av" : "<masked>",
       "consent" : {
         "attribution" : false,
+        "clicks" : false,
         "content" : false,
         "crashes" : false,
         "events" : false,
@@ -53,6 +54,7 @@
       "av" : "<masked>",
       "consent" : {
         "attribution" : false,
+        "clicks" : false,
         "content" : false,
         "crashes" : false,
         "events" : true,
@@ -132,6 +134,7 @@
       "av" : "<masked>",
       "consent" : {
         "attribution" : false,
+        "clicks" : false,
         "content" : false,
         "crashes" : false,
         "events" : false,

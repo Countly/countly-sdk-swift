@@ -324,6 +324,23 @@ final class NetworkingTests: CountlyBaseTestCase {
         wait(for: [fired], timeout: 5)
     }
 
+    /// A runnable runs before the drain is over, so the call to send what it queued is
+    /// refused. The request goes out all the same, without another trigger.
+    func testWhatAFlushRunnableQueuesIsSentRightAway() {
+        MockURLProtocol.respondToEverything(json: #"{"result": "Success"}"#)
+        let countly = startInstance {
+            $0.eventSendThreshold = 1
+            $0.updateSessionPeriod = 3600
+        }
+        countly.requestQueue.addQueueFlushRunnable { countly.events.recordEvent("queued_by_the_runnable") }
+
+        countly.events.recordEvent("something to drain")
+
+        TestUtils.waitUntil("the event of the runnable is sent") {
+            MockURLProtocol.requests.contains { $0.query.contains("queued_by_the_runnable") }
+        }
+    }
+
     func testClearingFlushRunnablesStopsThemFiring() {
         MockURLProtocol.respondToEverything(json: #"{"result": "Success"}"#)
         let countly = startInstance { $0.eventSendThreshold = 1 }

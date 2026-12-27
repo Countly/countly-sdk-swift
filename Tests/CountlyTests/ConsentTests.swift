@@ -380,6 +380,7 @@ final class ConsentTests: CountlyBaseTestCase {
             .content: "content",
             .metrics: "metrics",
             .starRating: "star-rating",
+            .clicks: "clicks",
         ]
 
         XCTAssertEqual(expected.count, ConsentFeature.allCases.count,
