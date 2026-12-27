@@ -184,7 +184,6 @@
         "_disk_total" : "<masked>",
         "_error" : "<masked>",
         "_executable_name" : "<masked>",
-        "_logs" : "step of the old user",
         "_manufacture" : "Apple",
         "_name" : "Error Domain=OfTheNewUser Code=1 \"of the new user\" UserInfo={NSLocalizedDescription=of the new user}",
         "_nonfatal" : true,

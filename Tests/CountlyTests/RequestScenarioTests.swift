@@ -197,6 +197,9 @@ final class RequestScenarioTests: CountlyBaseTestCase {
             countly.events.endEvent("timed")
             countly.userProfile.save()
             countly.crashes.recordError(NSError(domain: "AfterAll", code: 1, userInfo: [NSLocalizedDescriptionKey: "after all"]), isFatal: false)
+            countly.consent.cancelConsent(for: .sessions)
+            countly.consent.giveConsent(for: .sessions)
+            countly.sessions.beginSession()
             countly.sessions.endSession()
         }
     }
