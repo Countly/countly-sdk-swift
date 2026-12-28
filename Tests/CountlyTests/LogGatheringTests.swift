@@ -791,6 +791,24 @@ final class LogGatheringTests: CountlyBaseTestCase {
         }
     }
 
+    /// Holds a mocked answer back until the test lets it go, so what has to happen
+    /// while the request is out does so however slow the machine is.
+    private final class HeldAnswer {
+        private let gate = DispatchSemaphore(value: 0)
+
+        /// Blocks the mock's answer until ``release()``, and no longer than a test
+        /// waits for anything else.
+        func wait() {
+            _ = gate.wait(timeout: .now() + TestUtils.asyncTimeout)
+            gate.signal()
+        }
+
+        /// Lets this answer go, and every later one.
+        func release() {
+            gate.signal()
+        }
+    }
+
     /// The messages of every uploaded batch, oldest first.
     private func uploadedMessages(_ transport: FakeTransport) -> [String] {
         transport.batches.flatMap { lines(in: $0) }.compactMap { $0["m"] as? String }
@@ -1465,10 +1483,10 @@ final class LogGatheringTests: CountlyBaseTestCase {
             $0.internalLogLevel = .verbose
         }
         acceptGatheredBatches()
+        let reply = HeldAnswer()
         MockURLProtocol.respond { captured in
             guard self.isEventRequest(captured, carrying: "in-flight-secret-event") else { return nil }
-            // Slow, so the device ID changes while the request is out.
-            Thread.sleep(forTimeInterval: 0.5)
+            reply.wait()
             return (500, Data("in-flight-secret-reply".utf8))
         }
 
@@ -1477,6 +1495,7 @@ final class LogGatheringTests: CountlyBaseTestCase {
         TestUtils.waitUntil("the request is out") { MockURLProtocol.requests.contains { isEventRequest($0, carrying: "in-flight-secret-event") } }
         countly.deviceID.changeWithoutMerge("new_user")
         gatherer(of: countly).apply(directive(id: "gather_new_user"), source: "test")
+        reply.release()
         TestUtils.waitUntil("the reply to the previous user's request arrived") { sink.lines.contains { $0.contains("in-flight-secret-reply") } }
 
         XCTAssertFalse(gatheredMessages(of: countly, gatherID: "gather_new_user").contains { $0.contains("in-flight-secret") },
@@ -1551,10 +1570,10 @@ final class LogGatheringTests: CountlyBaseTestCase {
     /// must not arm a gather for the next one.
     func testADirectiveFetchedBeforeADeviceIDChangeIsIgnored() throws {
         try skipUnlessNetworkIsInterceptable()
+        let answer = HeldAnswer()
         MockURLProtocol.respond { captured in
             guard captured.path.contains("/o/sdk"), captured.query.contains("method=sc") else { return nil }
-            // Slow, so the device ID changes while the fetch is in flight.
-            Thread.sleep(forTimeInterval: 0.5)
+            answer.wait()
             return (200, Data(ServerConfigBuilder().armLogGathering(id: "gather_previous_user").json().utf8))
         }
         respondToBehaviorSettings(forDeviceID: "new_user", with: ServerConfigBuilder().json())
@@ -1565,6 +1584,7 @@ final class LogGatheringTests: CountlyBaseTestCase {
         }
 
         countly.deviceID.changeWithoutMerge("new_user")
+        answer.release()
         TestUtils.waitUntil("the answer to the fetch made for the previous device ID arrived") {
             sink.lines.contains { $0.contains("the device ID changed while the fetch was in flight") }
         }
@@ -1577,18 +1597,19 @@ final class LogGatheringTests: CountlyBaseTestCase {
     /// applies rather than waiting hours for the next refresh.
     func testWhileUndecidedTheSettingsAreFetchedAgainForTheCurrentDeviceID() throws {
         try skipUnlessNetworkIsInterceptable()
+        let answer = HeldAnswer()
         MockURLProtocol.respond { captured in
             guard captured.path.contains("/o/sdk"), captured.query.contains("method=sc") else { return nil }
             if captured.query.contains("device_id=merged_user") {
                 return (200, Data(ServerConfigBuilder().armLogGathering(id: "gather_current_user").json().utf8))
             }
-            // Slow, so the device ID changes while the fetch is in flight.
-            Thread.sleep(forTimeInterval: 0.5)
+            answer.wait()
             return (200, Data(ServerConfigBuilder().armLogGathering(id: "gather_previous_user").json().utf8))
         }
         let countly = startInstance()
 
         countly.deviceID.changeWithMerge("merged_user")
+        answer.release()
 
         TestUtils.waitUntil("the directive fetched for the current device ID arms the gather") {
             gatherer(of: countly).currentDirective.gatherID == "gather_current_user"
@@ -1742,10 +1763,10 @@ final class LogGatheringTests: CountlyBaseTestCase {
 
     func testAStoredOrDeveloperSuppliedDirectiveDecidesNothing() throws {
         try skipUnlessNetworkIsInterceptable()
+        let answer = HeldAnswer()
         MockURLProtocol.respond { captured in
             guard captured.path.contains("/o/sdk"), captured.query.contains("method=sc") else { return nil }
-            // A slow answer, so the state before it lands can be observed.
-            Thread.sleep(forTimeInterval: 0.8)
+            answer.wait()
             return (200, Data(ServerConfigBuilder().json().utf8))
         }
 
@@ -1756,6 +1777,7 @@ final class LogGatheringTests: CountlyBaseTestCase {
         XCTAssertEqual(gatherer(of: countly).currentState, .undecided, "a run only ever uploads the lines it gathered itself")
         XCTAssertNil(core(of: countly).keyValueStore.serverConfig?["lg"], "the directive never reaches the cache")
 
+        answer.release()
         TestUtils.waitUntil("the live response without lg decides off") { gatherer(of: countly).currentState == .off }
     }
 
