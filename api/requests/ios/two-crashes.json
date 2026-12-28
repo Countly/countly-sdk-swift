@@ -1,0 +1,144 @@
+[
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "crash" : {
+        "_app_build" : "<masked>",
+        "_app_version" : "<masked>",
+        "_architecture" : "arm64",
+        "_background" : "<masked>",
+        "_binary_images" : "<masked>",
+        "_build_uuid" : "<masked>",
+        "_cpu" : "<masked>",
+        "_custom" : {
+          "tier" : "gold"
+        },
+        "_cvid" : "",
+        "_device" : "<masked>",
+        "_disk_current" : "<masked>",
+        "_disk_total" : "<masked>",
+        "_error" : "<masked>",
+        "_executable_name" : "<masked>",
+        "_logs" : "step one",
+        "_manufacture" : "Apple",
+        "_name" : "Error Domain=FirstCrash Code=1 \"first crash\" UserInfo={NSLocalizedDescription=first crash}",
+        "_nonfatal" : true,
+        "_ob" : 0,
+        "_online" : "<masked>",
+        "_orientation" : "<masked>",
+        "_os" : "<masked>",
+        "_os_version" : "<masked>",
+        "_ram_current" : "<masked>",
+        "_ram_total" : "<masked>",
+        "_root" : "<masked>",
+        "_run" : "<masked>",
+        "_type" : "FirstCrash",
+        "_view" : ""
+      },
+      "device_id" : "parity-device-001",
+      "dow" : "<masked>",
+      "hour" : "<masked>",
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>"
+    },
+    "path" : "/i"
+  },
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "crash" : {
+        "_app_build" : "<masked>",
+        "_app_version" : "<masked>",
+        "_architecture" : "arm64",
+        "_background" : "<masked>",
+        "_binary_images" : "<masked>",
+        "_build_uuid" : "<masked>",
+        "_cpu" : "<masked>",
+        "_cvid" : "",
+        "_device" : "<masked>",
+        "_disk_current" : "<masked>",
+        "_disk_total" : "<masked>",
+        "_error" : "<masked>",
+        "_executable_name" : "<masked>",
+        "_logs" : "step two",
+        "_manufacture" : "Apple",
+        "_name" : "Error Domain=SecondCrash Code=1 \"second crash\" UserInfo={NSLocalizedDescription=second crash}",
+        "_nonfatal" : true,
+        "_ob" : 0,
+        "_online" : "<masked>",
+        "_orientation" : "<masked>",
+        "_os" : "<masked>",
+        "_os_version" : "<masked>",
+        "_ram_current" : "<masked>",
+        "_ram_total" : "<masked>",
+        "_root" : "<masked>",
+        "_run" : "<masked>",
+        "_type" : "SecondCrash",
+        "_view" : ""
+      },
+      "device_id" : "parity-device-001",
+      "dow" : "<masked>",
+      "hour" : "<masked>",
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>"
+    },
+    "path" : "/i"
+  },
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "device_id" : "parity-device-001",
+      "dow" : "<masked>",
+      "hc" : {
+        "bom" : "<masked>",
+        "cbom" : "<masked>",
+        "el" : "<masked>",
+        "em" : "<masked>",
+        "fu" : "<masked>",
+        "lc" : "<masked>",
+        "sc" : "<masked>",
+        "wl" : "<masked>"
+      },
+      "hour" : "<masked>",
+      "metrics" : {
+        "_app_version" : "<masked>"
+      },
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>"
+    },
+    "path" : "/i"
+  },
+  {
+    "params" : {
+      "app_key" : "parity-app-key",
+      "av" : "<masked>",
+      "device_id" : "parity-device-001",
+      "dow" : "<masked>",
+      "hour" : "<masked>",
+      "jt" : "1",
+      "method" : "sc",
+      "rr" : "<masked>",
+      "sdk_name" : "swift-native-ios",
+      "sdk_version" : "<masked>",
+      "t" : "0",
+      "timestamp" : "<masked>",
+      "tz" : "<masked>"
+    },
+    "path" : "/o/sdk"
+  }
+]

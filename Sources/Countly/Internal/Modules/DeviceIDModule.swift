@@ -364,7 +364,7 @@ final class DeviceIDModule: ModuleBase {
     /// new user starts clean.
     private func changeWithoutMerge(to newID: String, candidate: String?, previousType: DeviceIDType) {
         let entersTemporaryMode = newID == TemporaryDeviceID.value
-        logI("changeDeviceID", "the device ID change starts a new user, views are stopped, pending data is sent under the previous device ID, the session is restarted, consents are removed, timed events and the content zone are cleared, previousType: [\(previousType)], entersTemporaryMode: [\(entersTemporaryMode)]")
+        logI("changeDeviceID", "the device ID change starts a new user, views are stopped, pending data is sent under the previous device ID, the session is restarted, consents are removed, timed events, breadcrumbs and the content zone are cleared, previousType: [\(previousType)], entersTemporaryMode: [\(entersTemporaryMode)]")
 
         let modules = core.modules!
         // The content zone waits for the decision, so an undecided user has none to leave.
@@ -389,6 +389,7 @@ final class DeviceIDModule: ModuleBase {
         // For the new user.
         if !isContentZoneWaiting { modules.content.exitContentZone() }
         modules.events.clearAllTimedEvents()
+        modules.crashes.clearCrashLogs()
         modules.remoteConfig.clearCachedRemoteConfig()
         modules.sessions.beginSessionAfterIdentityChange(wasAutomatic: endedSession)
         core.serverConfig.fetch(config: core.config)
