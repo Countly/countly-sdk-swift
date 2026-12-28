@@ -776,7 +776,10 @@ final class LogGatherer {
             while true {
                 if !ignoringQueuedBatch, transport.hasQueuedSdkLogs {
                     let hasMore = holdForQueuedBatch(flushThrough: flushThrough)
-                    if hasMore {
+                    if hasMore, !transport.hasQueuedSdkLogs {
+                        // Sent before the hold was noted, so that send released nothing.
+                        queuedBatchWasSent()
+                    } else if hasMore {
                         logger?.d(Self.module, "deliver", "a gathered log batch still waits in the request queue, the next one goes out once it is sent, heldLineCount: [\(heldLineCount)]")
                     }
                     return

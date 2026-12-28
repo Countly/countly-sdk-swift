@@ -19,6 +19,7 @@
 * Mitigated an issue where content and feedback widgets turned with the device and were cut off in an app that locks its orientation.
 * Mitigated an issue where events sent by content had no duration, so the average visible time of in-app messages and the average completion time of surveys were empty.
 * Mitigated an issue where a request recorded at the moment the request queue was finished was sent later than the others.
+* Mitigated an issue where log gathering could send the remaining log lines late, or lose the oldest ones, when a batch was sent at the moment the next one was prepared.
 
 ## 26.8.0
 

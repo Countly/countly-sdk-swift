@@ -43,6 +43,7 @@ final class LogGatheringTests: CountlyBaseTestCase {
         private var _refuse = false
         private var _queued = false
         private var _queuesEachBatch = false
+        private var _afterStillQueued: (() -> Void)?
         private var _payloads: [String] = []
         private var _threads: [Thread] = []
 
@@ -90,8 +91,23 @@ final class LogGatheringTests: CountlyBaseTestCase {
         /// Whether a batch reads as still waiting in the request queue. Off by
         /// default, so every batch reads as sent at once.
         var hasQueuedSdkLogs: Bool {
-            get { lock.lock(); defer { lock.unlock() }; return _queued }
+            get {
+                lock.lock()
+                let queued = _queued
+                let then = queued ? _afterStillQueued : nil
+                if queued { _afterStillQueued = nil }
+                lock.unlock()
+                then?()
+                return queued
+            }
             set { lock.lock(); _queued = newValue; lock.unlock() }
+        }
+
+        /// Runs once, right after the queue answered that a batch still waits, the
+        /// way the batch can be sent before the gatherer acts on that answer.
+        var afterStillQueued: (() -> Void)? {
+            get { lock.lock(); defer { lock.unlock() }; return _afterStillQueued }
+            set { lock.lock(); _afterStillQueued = newValue; lock.unlock() }
         }
 
         /// When set, every accepted batch reads as waiting in the request queue
@@ -674,6 +690,34 @@ final class LogGatheringTests: CountlyBaseTestCase {
         gatherer.queuedBatchWasSent()
         TestUtils.pump(0.2)
         XCTAssertEqual(transport.payloads.count, 4, "a sent batch with nothing behind it starts nothing")
+    }
+
+    /// A batch sent right after the gatherer read that it still waits must not
+    /// leave the rest behind: that send found nobody waiting, so nothing else
+    /// would release the next batch before the timer. Holds for a full batch and
+    /// for the partial batch a flush asks for, each delivered by a single run, as
+    /// a second one would hide the gap.
+    func testABatchSentRightAfterItReadAsWaitingStillReleasesTheNext() throws {
+        for (count, flushes) in [(minBatchSize, false), (4, true)] {
+            let transport = FakeTransport()
+            transport.queuesEachBatch = true
+            let gatherer = makeGatherer(transport)
+            gatherer.apply(directive(id: "gather_race", batchSize: minBatchSize), source: "test")
+            capture(gatherer, minBatchSize)
+            TestUtils.waitUntil("the first batch is queued") { transport.payloads.count == 1 }
+            TestUtils.pump(0.2)
+
+            transport.afterStillQueued = { [unowned gatherer] in
+                transport.hasQueuedSdkLogs = false
+                gatherer.queuedBatchWasSent()
+            }
+            capture(gatherer, count)
+            if flushes { gatherer.flushNow() }
+            TestUtils.waitUntil("the next batch follows, flushed: \(flushes)") { transport.payloads.count == 2 }
+            XCTAssertNil(transport.afterStillQueued)
+            XCTAssertEqual(transport.batches.map { lines(in: $0).count }, [minBatchSize, count])
+            XCTAssertEqual(gatherer.heldLineCount, 0)
+        }
     }
 
     /// Sending a batch logs lines of its own, on threads the transport mark does
